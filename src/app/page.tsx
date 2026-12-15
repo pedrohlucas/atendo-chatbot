@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { DayStory } from "@/components/site/day-story";
 import { HeroDemo } from "@/components/site/hero-demo";
 import { QuickSetupForm } from "@/components/site/quick-setup-form";
 import { SegmentExamples } from "@/components/site/segment-examples";
@@ -7,14 +8,6 @@ import { BRAND } from "@/lib/brand";
 
 // Landing page. Mesma identidade do painel ("mesa da recepção"): quem compra
 // reconhece o produto ao entrar nele.
-
-const DAY = [
-  { time: "7:12", text: "Respondeu quanto custa a consulta, antes de a recepção abrir." },
-  { time: "9:30", text: "Remarcou a consulta da Dona Ana para quinta, sem nenhuma ligação." },
-  { time: "12:45", text: "Na hora do almoço, três pessoas perguntaram sobre convênio. Todas tiveram resposta." },
-  { time: "15:20", text: "Um paciente reclamou de atraso. Ela passou a conversa para você, com o resumo do que aconteceu.", you: true },
-  { time: "22:05", text: "Marcou uma limpeza para sábado às 9h e mandou o lembrete." },
-];
 
 const PLANS = [
   {
@@ -109,28 +102,17 @@ export default function LandingPage() {
           <HeroDemo />
         </section>
 
-        {/* Um dia da assistente */}
+        {/* Um dia da assistente, contado pela rolagem */}
         <section id="como-funciona" aria-labelledby="dia-titulo" className="scroll-mt-20 border-y border-pauta bg-folha">
-          <div className="mx-auto grid max-w-6xl gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[0.8fr_1.2fr]">
-            <div>
-              <h2 id="dia-titulo" className="text-balance text-[2rem] font-extrabold leading-tight tracking-[-0.02em]">
-                Um dia de trabalho da assistente
-              </h2>
-              <p className="mt-4 max-w-[40ch] text-pretty text-grafite-2">
-                Ela responde com o que você ensinou: serviços, preços, horários, convênios e regras da casa. O que foge
-                disso, ela passa para você.
-              </p>
-            </div>
-            <ol className="border-t-2 border-grafite">
-              {DAY.map((d) => (
-                <li key={d.time} className="grid grid-cols-[4.5rem_1fr] border-b border-pauta">
-                  <span className="border-r border-red-200 py-4 pr-4 text-right font-bold text-brand-700">{d.time}</span>
-                  <span className="py-4 pl-5 text-[1.0625rem] leading-snug">
-                    {d.you ? <span className="marca-texto">{d.text}</span> : d.text}
-                  </span>
-                </li>
-              ))}
-            </ol>
+          <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
+            <h2 id="dia-titulo" className="max-w-[22ch] text-balance text-[2rem] font-extrabold leading-tight tracking-[-0.02em]">
+              Um dia de trabalho da assistente
+            </h2>
+            <p className="mb-12 mt-4 max-w-[52ch] text-pretty text-grafite-2">
+              Ela responde com o que você ensinou: serviços, preços, horários, convênios e regras da casa. O que foge disso,
+              ela passa para você. Role a página para acompanhar o dia.
+            </p>
+            <DayStory />
           </div>
         </section>
 
