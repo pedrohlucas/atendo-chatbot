@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge, Button, Card, CardHeader, ConfirmDialog, Field, Input, PageHeader } from "@/components/ui";
+import { atualizarNome } from "@/lib/acoes-conta";
 import { usePanel } from "@/lib/store";
 import type { Account } from "@/lib/types";
 
@@ -19,6 +20,7 @@ export default function AccountPage() {
   const updateAccount = usePanel((s) => s.updateAccount);
   const resetDemoData = usePanel((s) => s.resetDemoData);
   const [name, setName] = useState(account.name);
+  const [nameError, setNameError] = useState("");
   const [saved, setSaved] = useState(false);
   const [confirm, setConfirm] = useState<"reset" | "wipe" | null>(null);
 
@@ -30,9 +32,15 @@ export default function AccountPage() {
           <CardHeader title="Dados pessoais" />
           <form
             className="grid gap-4 p-5 sm:grid-cols-2"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
+              const r = await atualizarNome(name).catch(() => ({ ok: false as const, erro: "Sem conexão com o servidor. Tente de novo." }));
+              if (!r.ok) {
+                setNameError(r.erro);
+                return;
+              }
               updateAccount({ name });
+              setNameError("");
               setSaved(true);
             }}
           >
@@ -40,7 +48,7 @@ export default function AccountPage() {
             <Field label="E-mail" hint="Para trocar o e-mail, fale com o suporte."><Input value={account.email} disabled /></Field>
             <div className="flex items-center gap-3 sm:col-span-2">
               <Button type="submit">Salvar nome</Button>
-              <span className="text-sm text-brand-700" aria-live="polite">{saved ? "Nome salvo." : ""}</span>
+              <span className={nameError ? "text-sm text-red-600" : "text-sm text-brand-700"} aria-live="polite">{nameError || (saved ? "Nome salvo." : "")}</span>
             </div>
           </form>
         </Card>

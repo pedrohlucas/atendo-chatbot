@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import { usePanel } from "@/lib/store";
+import { sair } from "@/lib/acoes-conta";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -124,7 +125,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <button
           title="Sair"
           aria-label="Sair"
-          onClick={() => {
+          onClick={async () => {
+            await sair().catch(() => undefined);
             signOut();
             router.push("/login");
           }}

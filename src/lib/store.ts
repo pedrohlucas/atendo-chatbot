@@ -1,8 +1,9 @@
 "use client";
 
 // Estado do painel, persistido no navegador (localStorage).
-// É uma camada provisória: quando entrarmos no backend, cada ação daqui vira
-// uma chamada de API e o restante do painel continua igual.
+// A conta e o login já vêm do servidor (Supabase); a base de conhecimento, a
+// personalidade, as conversas e a agenda ainda ficam aqui e vão para o banco
+// nas próximas etapas, sem o restante do painel mudar.
 
 import { useSyncExternalStore } from "react";
 import { create } from "zustand";
@@ -24,6 +25,7 @@ import {
   buildDemoConversations,
 } from "./mock-data";
 import { uid } from "./utils";
+import type { ContaServidor } from "./acoes-conta";
 
 const EMPTY_PERSONA: BotPersona = {
   name: "Assistente",
@@ -52,8 +54,7 @@ interface PanelState {
   appointments: Appointment[];
   integrations: Integrations;
 
-  signUp: (data: { name: string; email: string; businessName: string; knowledge?: KnowledgeBase }) => void;
-  signIn: (email: string) => boolean;
+  signInAccount: (conta: ContaServidor) => void;
   signInDemo: () => void;
   signOut: () => void;
   updateAccount: (patch: Partial<Account>) => void;
@@ -77,7 +78,7 @@ const now = () => new Date().toISOString();
 
 export const usePanel = create<PanelState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       session: null,
       account: null,
       knowledge: emptyKnowledgeBase(),
@@ -86,24 +87,26 @@ export const usePanel = create<PanelState>()(
       appointments: [],
       integrations: NO_INTEGRATIONS,
 
-      signUp: ({ name, email, businessName, knowledge }) =>
-        set({
-          session: { email },
-          account: { name, email, plan: "essencial" },
-          // Quem veio do mini-formulário da landing já chega com a base preenchida.
-          knowledge: knowledge ? { ...knowledge, businessName, updatedAt: now() } : { ...emptyKnowledgeBase(), businessName },
-          persona: EMPTY_PERSONA,
-          conversations: [],
-          appointments: [],
-          integrations: NO_INTEGRATIONS,
+      // Conta que veio do servidor depois do login. Se é a mesma pessoa que já
+      // usava este navegador, mantém o que está salvo aqui; se é outra (ou era a
+      // clínica de exemplo), começa do zero com o que o servidor tem.
+      signInAccount: (c) =>
+        set((s) => {
+          const account = { name: c.name, email: c.email, plan: c.plan };
+          if (s.account?.email.toLowerCase() === c.email.toLowerCase()) return { session: { email: c.email }, account };
+          return {
+            session: { email: c.email },
+            account,
+            // Quem veio do mini-formulário da landing já chega com a base preenchida.
+            knowledge: c.knowledge
+              ? { ...c.knowledge, businessName: c.businessName, updatedAt: now() }
+              : { ...emptyKnowledgeBase(), businessName: c.businessName },
+            persona: EMPTY_PERSONA,
+            conversations: [],
+            appointments: [],
+            integrations: NO_INTEGRATIONS,
+          };
         }),
-
-      signIn: (email) => {
-        const acc = get().account;
-        if (!acc || acc.email.toLowerCase() !== email.toLowerCase()) return false;
-        set({ session: { email: acc.email } });
-        return true;
-      },
 
       signInDemo: () =>
         set({

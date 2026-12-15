@@ -2,30 +2,66 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { clearDraft, draftToKnowledge, useDraft } from "@/lib/onboarding-draft";
 import { Button, Field, Input } from "@/components/ui";
+import { criarConta } from "@/lib/acoes-conta";
 import { usePanel } from "@/lib/store";
 
 export default function SignUpPage() {
   const router = useRouter();
-  const signUp = usePanel((s) => s.signUp);
+  const signInAccount = usePanel((s) => s.signInAccount);
   // Se a pessoa veio do mini-formulário da landing, aproveita o que ela já preencheu.
   const draft = useDraft();
   const [form, setForm] = useState({ name: "", email: "", businessName: "", password: "" });
+  const [error, setError] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [confirmar, setConfirmar] = useState(false);
+  const errorRef = useRef<HTMLParagraphElement>(null);
   const businessName = form.businessName || draft?.businessName || "";
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    signUp({
+    setEnviando(true);
+    setError("");
+    const r = await criarConta({
       name: form.name,
       email: form.email,
+      password: form.password,
       businessName,
       knowledge: draft ? draftToKnowledge(draft) : undefined,
-    });
+    }).catch(() => ({ ok: false as const, erro: "Sem conexão com o servidor. Tente de novo." }));
+
+    if (!r.ok) {
+      setEnviando(false);
+      setError(r.erro);
+      errorRef.current?.focus();
+      return;
+    }
+    // O que veio da landing já está salvo no servidor junto com a conta.
     clearDraft();
+    if ("confirmar" in r) {
+      setConfirmar(true);
+      return;
+    }
+    signInAccount(r.conta);
     router.push("/painel");
+  }
+
+  if (confirmar) {
+    return (
+      <>
+        <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.015em]">Confirme o seu e-mail</h1>
+        <p className="mt-3 text-pretty text-grafite-2">
+          Enviamos um link para <strong className="text-grafite">{form.email}</strong>. Abra o link para ativar a conta e
+          entrar no painel. Se não aparecer em alguns minutos, olhe a caixa de spam.
+        </p>
+        <p className="mt-6 text-sm text-slate-500">
+          Já confirmou? <Link href="/login" className="font-medium text-brand-700 hover:underline">Entrar</Link>
+        </p>
+      </>
+    );
   }
 
   return (
@@ -50,7 +86,8 @@ export default function SignUpPage() {
         <Field label="Senha" hint="Mínimo de 8 caracteres.">
           <Input type="password" name="password" required minLength={8} autoComplete="new-password" value={form.password} onChange={set("password")} />
         </Field>
-        <Button type="submit" className="w-full">Criar conta</Button>
+        <p ref={errorRef} tabIndex={-1} aria-live="polite" className="text-sm text-red-600 outline-none">{error}</p>
+        <Button type="submit" className="w-full" disabled={enviando}>{enviando ? "Criando conta…" : "Criar conta"}</Button>
       </form>
 
       <p className="mt-6 text-center text-sm text-slate-500">

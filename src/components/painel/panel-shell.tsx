@@ -7,17 +7,32 @@ import { Dialog } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Sidebar } from "@/components/painel/sidebar";
+import { minhaConta } from "@/lib/acoes-conta";
 import { usePanel, useHydrated } from "@/lib/store";
 
 export function PanelShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const hydrated = useHydrated();
   const session = usePanel((s) => s.session);
+  const signInAccount = usePanel((s) => s.signInAccount);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  // Sem sessão neste navegador (outro aparelho, voltou depois de confirmar o
+  // e-mail): pergunta ao servidor quem está logado antes de mandar ao login.
   useEffect(() => {
-    if (hydrated && !session) router.replace("/login");
-  }, [hydrated, session, router]);
+    if (!hydrated || session) return;
+    let vivo = true;
+    minhaConta()
+      .catch(() => null)
+      .then((conta) => {
+        if (!vivo) return;
+        if (conta) signInAccount(conta);
+        else router.replace("/login");
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [hydrated, session, signInAccount, router]);
 
   const ready = hydrated && !!session;
 

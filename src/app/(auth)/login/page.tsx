@@ -1,33 +1,45 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useRef, useState } from "react";
 import { Button, Field, Input } from "@/components/ui";
+import { entrar, entrarNoExemplo } from "@/lib/acoes-conta";
 import { usePanel } from "@/lib/store";
 
 export default function LoginPage() {
   const router = useRouter();
-  const signIn = usePanel((s) => s.signIn);
+  const signInAccount = usePanel((s) => s.signInAccount);
   const signInDemo = usePanel((s) => s.signInDemo);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [enviando, setEnviando] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (signIn(email)) router.push("/painel");
-    else {
-      setError("Nenhuma conta com esse e-mail neste navegador. Confira o e-mail, crie uma conta ou explore a clínica de exemplo.");
-      emailRef.current?.focus();
+    setEnviando(true);
+    setError("");
+    const r = await entrar(email, password).catch(() => ({ ok: false as const, erro: "Sem conexão com o servidor. Tente de novo." }));
+    if (r.ok) {
+      signInAccount(r.conta);
+      router.push("/painel");
+      return;
     }
+    setEnviando(false);
+    setError(r.erro);
+    emailRef.current?.focus();
   }
 
   return (
     <>
       <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.015em]">Entrar no painel</h1>
       <p className="mt-1.5 text-grafite-2">Gerencie o atendimento automático do seu negócio.</p>
+
+      <Suspense>
+        <AvisoDoLink />
+      </Suspense>
 
       <form onSubmit={submit} className="mt-8 space-y-4">
         <Field label="E-mail">
@@ -48,7 +60,7 @@ export default function LoginPage() {
           <Input type="password" name="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
         <p id="erro-login" aria-live="polite" className="text-sm text-red-600">{error}</p>
-        <Button type="submit" className="w-full">Entrar</Button>
+        <Button type="submit" className="w-full" disabled={enviando}>{enviando ? "Entrando…" : "Entrar"}</Button>
       </form>
 
       <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
@@ -58,7 +70,8 @@ export default function LoginPage() {
       <Button
         variant="secondary"
         className="w-full"
-        onClick={() => {
+        onClick={async () => {
+          await entrarNoExemplo();
           signInDemo();
           router.push("/painel");
         }}
@@ -70,9 +83,17 @@ export default function LoginPage() {
         Ainda não tem conta?{" "}
         <Link href="/cadastro" className="font-medium text-brand-700 hover:underline">Criar conta</Link>
       </p>
-      <p className="mt-4 text-center text-xs text-slate-400">
-        Versão de desenvolvimento: os dados ficam salvos só neste navegador.
-      </p>
     </>
+  );
+}
+
+// Quando o link do e-mail expirou ou já foi usado, o servidor volta com ?erro=link.
+function AvisoDoLink() {
+  const params = useSearchParams();
+  if (params.get("erro") !== "link") return null;
+  return (
+    <p role="alert" className="mt-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      Esse link expirou ou já foi usado. Entre com o seu e-mail e senha, ou crie a conta de novo.
+    </p>
   );
 }
