@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { DayStory } from "@/components/site/day-story";
+import { ComoFunciona } from "@/components/site/como-funciona";
 import { HeroDemo } from "@/components/site/hero-demo";
 import { QuickSetupForm } from "@/components/site/quick-setup-form";
 import { SegmentExamples } from "@/components/site/segment-examples";
@@ -102,15 +102,8 @@ export default function LandingPage() {
           <HeroDemo />
         </section>
 
-        {/* Conversas ao longo do dia, guiadas pela rolagem */}
-        <section id="como-funciona" aria-labelledby="dia-titulo" className="scroll-mt-16 border-y border-pauta bg-folha">
-          <div className="mx-auto max-w-6xl px-5 pt-20 sm:px-8">
-            <h2 id="dia-titulo" className="max-w-[20ch] text-balance text-[2rem] font-extrabold leading-tight tracking-[-0.02em]">
-              Das 7h às 22h, ninguém fica sem resposta.
-            </h2>
-          </div>
-          <DayStory />
-        </section>
+        {/* Como funciona: celular guiado pela rolagem */}
+        <ComoFunciona />
 
         {/* Exemplos por segmento */}
         <section aria-labelledby="segmentos-titulo" className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
