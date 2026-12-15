@@ -1,10 +1,10 @@
-# Atendo — chatbot de atendimento para pequenos negócios
+# Atenddo — chatbot de atendimento para pequenos negócios
 
 Plataforma que coloca um assistente virtual no WhatsApp de clínicas, consultórios,
 escritórios de advocacia e outros pequenos negócios: responde preços, horários e
 dúvidas frequentes, agenda clientes e passa para a equipe quando precisa de um humano.
 
-> "Atendo" é um nome provisório — trocar em `src/lib/brand.ts`.
+> O nome fica em `src/lib/brand.ts`.
 
 ## Roteiro
 
