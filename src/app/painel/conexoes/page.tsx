@@ -47,7 +47,7 @@ export default function ConnectionsPage() {
             ) : (
               <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); setConnecting(true); }}>
                 <Field label="Número do WhatsApp do negócio" className="flex-1">
-                  <Input required placeholder="(11) 90000-0000" value={number} onChange={(e) => setNumber(e.target.value)} />
+                  <Input type="tel" name="whatsapp" autoComplete="tel" inputMode="tel" required placeholder="(11) 90000-0000…" value={number} onChange={(e) => setNumber(e.target.value)} />
                 </Field>
                 <Button type="submit">Conectar</Button>
               </form>

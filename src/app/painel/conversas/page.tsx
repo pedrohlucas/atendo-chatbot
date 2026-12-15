@@ -69,7 +69,7 @@ function Inbox() {
           <div className="space-y-3 border-b border-slate-100 p-3">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input className="pl-9" placeholder="Buscar nome, telefone ou mensagem" value={q} onChange={(e) => setQ(e.target.value)} />
+              <Input type="search" aria-label="Buscar conversas" autoComplete="off" className="pl-9" placeholder="Buscar nome, telefone ou mensagem…" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
             <div className="flex gap-1 overflow-x-auto">
               {FILTERS.map((f) => {
@@ -170,7 +170,7 @@ function Thread({ conversation: c, onBack }: { conversation: Conversation; onBac
           </Button>
         )}
         {c.status !== "encerrada" && (
-          <Button size="sm" variant="ghost" onClick={() => setStatus(c.id, "encerrada")} title="Encerrar conversa">
+          <Button size="sm" variant="ghost" onClick={() => setStatus(c.id, "encerrada")} title="Encerrar conversa" aria-label="Encerrar conversa">
             <CheckCheck className="h-4 w-4" />
           </Button>
         )}
@@ -222,7 +222,7 @@ function Thread({ conversation: c, onBack }: { conversation: Conversation; onBac
         >
           {c.status === "bot" && <p className="mb-2 text-xs text-slate-500">Ao enviar uma mensagem, você assume a conversa e a assistente para de responder este contato.</p>}
           <div className="flex gap-2">
-            <Input placeholder="Responder como equipe…" value={text} onChange={(e) => setText(e.target.value)} />
+            <Input aria-label={`Responder a ${c.contactName}`} autoComplete="off" placeholder="Responder como equipe…" value={text} onChange={(e) => setText(e.target.value)} />
             <Button type="submit" aria-label="Enviar" className="px-3"><Send className="h-4 w-4" /></Button>
           </div>
         </form>

@@ -35,11 +35,11 @@ export default function AccountPage() {
               setSaved(true);
             }}
           >
-            <Field label="Nome"><Input value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} /></Field>
+            <Field label="Nome"><Input name="name" autoComplete="name" value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} /></Field>
             <Field label="E-mail" hint="Para trocar o e-mail, fale com o suporte."><Input value={account.email} disabled /></Field>
             <div className="flex items-center gap-3 sm:col-span-2">
-              <Button type="submit" disabled={name === account.name}>Salvar</Button>
-              {saved && <span className="text-sm text-brand-700">Salvo.</span>}
+              <Button type="submit">Salvar nome</Button>
+              <span className="text-sm text-brand-700" aria-live="polite">{saved ? "Nome salvo." : ""}</span>
             </div>
           </form>
         </Card>

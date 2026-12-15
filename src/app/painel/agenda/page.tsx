@@ -202,8 +202,8 @@ function AppointmentDialog({ draft, onClose }: { draft: Draft; onClose: () => vo
         </div>
         <form onSubmit={submit} className="space-y-4 p-5">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Cliente"><Input required value={a.clientName} onChange={(e) => patch({ clientName: e.target.value })} /></Field>
-            <Field label="Telefone"><Input value={a.phone} onChange={(e) => patch({ phone: e.target.value })} /></Field>
+            <Field label="Cliente"><Input name="clientName" autoComplete="off" required value={a.clientName} onChange={(e) => patch({ clientName: e.target.value })} /></Field>
+            <Field label="Telefone"><Input type="tel" name="phone" autoComplete="off" inputMode="tel" value={a.phone} onChange={(e) => patch({ phone: e.target.value })} /></Field>
           </div>
           <Field label="Serviço">
             {services.length ? (

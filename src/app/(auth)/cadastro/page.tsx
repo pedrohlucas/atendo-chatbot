@@ -25,16 +25,16 @@ export default function SignUpPage() {
 
       <form onSubmit={submit} className="mt-8 space-y-4">
         <Field label="Seu nome">
-          <Input required autoComplete="name" value={form.name} onChange={set("name")} />
+          <Input name="name" required autoComplete="name" value={form.name} onChange={set("name")} />
         </Field>
         <Field label="Nome do negócio">
-          <Input required placeholder="Ex.: Clínica Sorriso" value={form.businessName} onChange={set("businessName")} />
+          <Input name="organization" required autoComplete="organization" placeholder="Clínica Sorriso…" value={form.businessName} onChange={set("businessName")} />
         </Field>
         <Field label="E-mail">
-          <Input type="email" required autoComplete="email" value={form.email} onChange={set("email")} />
+          <Input type="email" name="email" required autoComplete="email" spellCheck={false} value={form.email} onChange={set("email")} />
         </Field>
         <Field label="Senha" hint="Mínimo de 8 caracteres.">
-          <Input type="password" required minLength={8} autoComplete="new-password" value={form.password} onChange={set("password")} />
+          <Input type="password" name="password" required minLength={8} autoComplete="new-password" value={form.password} onChange={set("password")} />
         </Field>
         <Button type="submit" className="w-full">Criar conta</Button>
       </form>

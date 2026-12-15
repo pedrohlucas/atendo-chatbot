@@ -33,8 +33,8 @@ export default function BotPage() {
             <CardHeader title="Identidade" />
             <div className="space-y-5 p-5">
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Nome do assistente">
-                  <Input value={p.name} onChange={(e) => patch({ name: e.target.value })} />
+                <Field label="Nome da assistente">
+                  <Input name="assistantName" autoComplete="off" value={p.name} onChange={(e) => patch({ name: e.target.value })} />
                 </Field>
                 <div>
                   <p className="mb-1.5 text-sm font-medium text-slate-700">Cor</p>
@@ -105,8 +105,8 @@ export default function BotPage() {
           <Card>
             <CardHeader title="Limites" description="O que a assistente pode e não pode falar." />
             <div className="grid gap-6 p-5 sm:grid-cols-2">
-              <TagList label="Pode falar sobre" color="green" items={p.allowedTopics} onChange={(v) => patch({ allowedTopics: v })} placeholder="Ex.: Convênios" />
-              <TagList label="Nunca deve falar sobre" color="red" items={p.forbiddenTopics} onChange={(v) => patch({ forbiddenTopics: v })} placeholder="Ex.: Diagnósticos" />
+              <TagList label="Pode falar sobre" color="green" items={p.allowedTopics} onChange={(v) => patch({ allowedTopics: v })} placeholder="Convênios" />
+              <TagList label="Nunca deve falar sobre" color="red" items={p.forbiddenTopics} onChange={(v) => patch({ forbiddenTopics: v })} placeholder="Diagnósticos" />
               <Field label="Quando passar para um humano" className="sm:col-span-2" hint="A assistente avisa o cliente e a conversa aparece em “Precisam de atenção”.">
                 <Textarea rows={2} value={p.handoffRule} onChange={(e) => patch({ handoffRule: e.target.value })} />
               </Field>
@@ -159,7 +159,7 @@ function TagList({ label, items, onChange, placeholder, color }: { label: string
           add();
         }}
       >
-        <Input value={draft} placeholder={`${placeholder} + Enter`} onChange={(e) => setDraft(e.target.value)} />
+        <Input aria-label={`Adicionar em: ${label}`} autoComplete="off" value={draft} placeholder={`${placeholder}, depois Enter…`} onChange={(e) => setDraft(e.target.value)} />
       </form>
     </div>
   );
@@ -196,7 +196,7 @@ function ChatPreview({ persona }: { persona: BotPersona }) {
           <p className="text-sm font-semibold">{persona.name || "Assistente"}</p>
           <p className="text-xs opacity-80">Simulação para testar</p>
         </div>
-        <button onClick={() => setMsgs([])} title="Recomeçar" className="rounded p-1 hover:bg-white/10">
+        <button onClick={() => setMsgs([])} title="Recomeçar" aria-label="Recomeçar teste" className="rounded p-1 hover:bg-white/10">
           <RotateCcw className="h-4 w-4" />
         </button>
       </div>
@@ -217,7 +217,7 @@ function ChatPreview({ persona }: { persona: BotPersona }) {
         <div ref={endRef} />
       </div>
       <form onSubmit={send} className="flex gap-2 border-t border-slate-200 p-3">
-        <Input placeholder="Escreva como se fosse um cliente…" value={text} onChange={(e) => setText(e.target.value)} />
+        <Input aria-label="Mensagem de teste" autoComplete="off" placeholder="Escreva como se fosse um cliente…" value={text} onChange={(e) => setText(e.target.value)} />
         <Button type="submit" aria-label="Enviar" className="px-3"><Send className="h-4 w-4" /></Button>
       </form>
       <p className="border-t border-slate-100 bg-slate-50 px-4 py-2 text-[11px] text-slate-500">

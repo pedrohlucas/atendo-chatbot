@@ -63,16 +63,16 @@ export default function KnowledgePage() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Nome do negócio">
-                <Input value={kb.businessName} onChange={(e) => patch({ businessName: e.target.value })} />
+                <Input name="businessName" autoComplete="off" value={kb.businessName} onChange={(e) => patch({ businessName: e.target.value })} />
               </Field>
               <Field label="Telefone / WhatsApp">
-                <Input value={kb.phone} placeholder="(11) 90000-0000" onChange={(e) => patch({ phone: e.target.value })} />
+                <Input type="tel" name="phone" autoComplete="off" inputMode="tel" value={kb.phone} placeholder="(11) 90000-0000…" onChange={(e) => patch({ phone: e.target.value })} />
               </Field>
               <Field label="Endereço">
-                <Input value={kb.address} onChange={(e) => patch({ address: e.target.value })} />
+                <Input name="address" autoComplete="off" value={kb.address} onChange={(e) => patch({ address: e.target.value })} />
               </Field>
-              <Field label="Site ou Instagram">
-                <Input value={kb.website} placeholder="opcional" onChange={(e) => patch({ website: e.target.value })} />
+              <Field label="Site ou Instagram (opcional)">
+                <Input type="url" name="website" autoComplete="off" inputMode="url" spellCheck={false} value={kb.website} placeholder="instagram.com/suaclinica…" onChange={(e) => patch({ website: e.target.value })} />
               </Field>
             </div>
             <Field label="Descrição" hint="Explique como se estivesse contando para um novo funcionário: o que vocês fazem, para quem, diferenciais.">
@@ -98,8 +98,8 @@ export default function KnowledgePage() {
               const upd = (p: Partial<typeof s>) => patch({ services: kb.services.map((x, j) => (j === i ? { ...x, ...p } : x)) });
               return (
                 <div key={s.id} className="grid items-end gap-3 px-5 py-4 sm:grid-cols-[2fr_1.3fr_0.8fr_auto]">
-                  <Field label="Serviço"><Input value={s.name} onChange={(e) => upd({ name: e.target.value })} /></Field>
-                  <Field label="Preço"><Input value={s.price} placeholder="R$ 150 ou sob consulta" onChange={(e) => upd({ price: e.target.value })} /></Field>
+                  <Field label="Serviço"><Input name={`service-${i}-name`} autoComplete="off" value={s.name} onChange={(e) => upd({ name: e.target.value })} /></Field>
+                  <Field label="Preço"><Input name={`service-${i}-price`} autoComplete="off" value={s.price} placeholder="R$ 150 ou sob consulta…" onChange={(e) => upd({ price: e.target.value })} /></Field>
                   <Field label="Duração (min)">
                     <Input type="number" min={5} step={5} value={s.durationMin} onChange={(e) => upd({ durationMin: Number(e.target.value) })} />
                   </Field>
@@ -124,9 +124,9 @@ export default function KnowledgePage() {
                   <Toggle checked={h.open} onChange={(v) => upd({ open: v })} label={`Aberto ${WEEKDAYS[i]}`} />
                   {h.open ? (
                     <div className="flex items-center gap-2 text-sm text-slate-500">
-                      <Input type="time" className="w-32" value={h.start} onChange={(e) => upd({ start: e.target.value })} />
+                      <Input type="time" aria-label={`${WEEKDAYS[i]}: abre às`} className="w-32" value={h.start} onChange={(e) => upd({ start: e.target.value })} />
                       até
-                      <Input type="time" className="w-32" value={h.end} onChange={(e) => upd({ end: e.target.value })} />
+                      <Input type="time" aria-label={`${WEEKDAYS[i]}: fecha às`} className="w-32" value={h.end} onChange={(e) => upd({ end: e.target.value })} />
                     </div>
                   ) : (
                     <span className="text-sm text-slate-400">Fechado</span>
@@ -155,8 +155,8 @@ export default function KnowledgePage() {
               return (
                 <div key={f.id} className="flex gap-3 px-5 py-4">
                   <div className="flex-1 space-y-2">
-                    <Input placeholder="Pergunta" value={f.question} onChange={(e) => upd({ question: e.target.value })} />
-                    <Textarea rows={2} placeholder="Resposta" value={f.answer} onChange={(e) => upd({ answer: e.target.value })} className={cn(!f.answer && "border-amber-300")} />
+                    <Input aria-label={`Pergunta ${i + 1}`} name={`faq-${i}-question`} autoComplete="off" placeholder="Vocês aceitam convênio?…" value={f.question} onChange={(e) => upd({ question: e.target.value })} />
+                    <Textarea aria-label={`Resposta da pergunta ${i + 1}`} name={`faq-${i}-answer`} rows={2} placeholder="Sim, aceitamos Unimed e Bradesco Saúde…" value={f.answer} onChange={(e) => upd({ answer: e.target.value })} className={cn(!f.answer && "border-amber-300")} />
                   </div>
                   <Button variant="ghost" aria-label="Remover pergunta" onClick={() => patch({ faqs: kb.faqs.filter((_, j) => j !== i) })}>
                     <Trash2 className="h-4 w-4" />

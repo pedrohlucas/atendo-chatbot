@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, Field, Input } from "@/components/ui";
 import { usePanel } from "@/lib/store";
 
@@ -13,11 +13,15 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const emailRef = useRef<HTMLInputElement>(null);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (signIn(email)) router.push("/painel");
-    else setError("Não encontramos uma conta com esse e-mail neste navegador.");
+    else {
+      setError("Nenhuma conta com esse e-mail neste navegador. Confira o e-mail, crie uma conta ou explore a clínica de exemplo.");
+      emailRef.current?.focus();
+    }
   }
 
   return (
@@ -27,12 +31,23 @@ export default function LoginPage() {
 
       <form onSubmit={submit} className="mt-8 space-y-4">
         <Field label="E-mail">
-          <Input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Input
+            ref={emailRef}
+            type="email"
+            name="email"
+            required
+            autoComplete="email"
+            spellCheck={false}
+            aria-invalid={!!error}
+            aria-describedby={error ? "erro-login" : undefined}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </Field>
         <Field label="Senha">
-          <Input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Input type="password" name="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        <p id="erro-login" aria-live="polite" className="text-sm text-red-600">{error}</p>
         <Button type="submit" className="w-full">Entrar</Button>
       </form>
 
