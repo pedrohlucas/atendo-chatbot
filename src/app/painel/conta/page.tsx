@@ -19,6 +19,7 @@ export default function AccountPage() {
   const account = usePanel((s) => s.account) ?? EMPTY_ACCOUNT;
   const updateAccount = usePanel((s) => s.updateAccount);
   const resetDemoData = usePanel((s) => s.resetDemoData);
+  const conta = usePanel((s) => s.mode) === "conta";
   const [name, setName] = useState(account.name);
   const [nameError, setNameError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -65,24 +66,32 @@ export default function AccountPage() {
         </Card>
 
         <Card>
-          <CardHeader title="Dados de desenvolvimento" description="Enquanto não temos servidor, tudo fica salvo neste navegador." />
+          <CardHeader
+            title="Dados de exemplo"
+            description={conta ? "Para ver o painel funcionando antes de conectar o WhatsApp." : "A clínica de exemplo fica salva só neste navegador."}
+          />
           <div className="flex flex-wrap gap-3 p-5">
-            <Button variant="secondary" onClick={() => setConfirm("reset")}>Gerar conversas e agenda de exemplo</Button>
-            <Button
-              variant="danger"
-              onClick={() => setConfirm("wipe")}
-            >
-              Apagar dados locais
+            <Button variant="secondary" onClick={() => setConfirm("reset")}>
+              {conta ? "Adicionar conversas e agenda de exemplo" : "Gerar conversas e agenda de exemplo"}
             </Button>
+            {!conta && (
+              <Button variant="danger" onClick={() => setConfirm("wipe")}>
+                Apagar dados locais
+              </Button>
+            )}
           </div>
         </Card>
       </div>
 
       {confirm === "reset" && (
         <ConfirmDialog
-          title="Trocar conversas e agenda pelos exemplos?"
-          description="As conversas e os horários atuais deste navegador serão substituídos por dados de exemplo."
-          confirmLabel="Trocar pelos exemplos"
+          title={conta ? "Adicionar conversas e agenda de exemplo?" : "Trocar conversas e agenda pelos exemplos?"}
+          description={
+            conta
+              ? "Entram conversas dos últimos 30 dias e horários na agenda, ao lado do que você já tem. Dá para apagar os horários de exemplo na agenda."
+              : "As conversas e os horários atuais deste navegador serão substituídos por dados de exemplo."
+          }
+          confirmLabel={conta ? "Adicionar exemplos" : "Trocar pelos exemplos"}
           onCancel={() => setConfirm(null)}
           onConfirm={() => {
             resetDemoData();

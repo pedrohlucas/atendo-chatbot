@@ -4,15 +4,15 @@
 // os dados de quem está logado. O navegador nunca fala direto com o banco.
 
 import { cookies, headers } from "next/headers";
-import { eq } from "drizzle-orm";
 import type { AuthError, User } from "@supabase/supabase-js";
 import { db } from "@/db";
 import { negocios } from "@/db/schema";
+import { dadosDoPainel, negocioDoUsuario, type DadosPainel } from "@/db/painel";
 import { DEMO_COOKIE, supabaseConfigurado } from "@/lib/supabase/config";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { Account, KnowledgeBase } from "@/lib/types";
 
-export type ContaServidor = Account & { businessName: string; knowledge: KnowledgeBase | null };
+export type ContaServidor = Account & { businessName: string; painel: DadosPainel };
 
 type Falha = { ok: false; erro: string };
 
@@ -55,24 +55,16 @@ async function saiDoExemplo() {
   (await cookies()).delete(DEMO_COOKIE);
 }
 
-// Lê (ou cria, se faltar) o negócio do usuário e monta a conta do painel.
+// Monta a conta do painel: dados da pessoa, do negócio e tudo o que o painel mostra.
 async function carregar(user: User): Promise<ContaServidor> {
-  const meta = user.user_metadata as { name?: string; businessName?: string };
-  let [negocio] = await db().select().from(negocios).where(eq(negocios.donoId, user.id)).limit(1);
-  if (!negocio) {
-    [negocio] = await db()
-      .insert(negocios)
-      .values({ donoId: user.id, nome: meta.businessName || "Meu negócio" })
-      .onConflictDoNothing()
-      .returning();
-    negocio ??= (await db().select().from(negocios).where(eq(negocios.donoId, user.id)).limit(1))[0];
-  }
+  const meta = user.user_metadata as { name?: string };
+  const negocio = await negocioDoUsuario(user);
   return {
     name: meta.name ?? "",
     email: user.email ?? "",
     plan: negocio.plano,
     businessName: negocio.nome,
-    knowledge: negocio.conhecimento ?? null,
+    painel: await dadosDoPainel(negocio),
   };
 }
 

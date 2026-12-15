@@ -1,9 +1,11 @@
 "use client";
 
-// Estado do painel, persistido no navegador (localStorage).
-// A conta e o login já vêm do servidor (Supabase); a base de conhecimento, a
-// personalidade, as conversas e a agenda ainda ficam aqui e vão para o banco
-// nas próximas etapas, sem o restante do painel mudar.
+// Estado do painel no navegador.
+//
+// Numa conta de verdade, o servidor é a fonte: ao entrar, o painel recebe
+// tudo do banco; cada mudança aparece na tela na hora e é gravada no servidor
+// em seguida. Se a gravação falhar, o painel mostra um aviso e recarrega o que
+// está no banco. Na clínica de exemplo, tudo fica só neste navegador.
 
 import { useSyncExternalStore } from "react";
 import { create } from "zustand";
@@ -26,6 +28,19 @@ import {
 } from "./mock-data";
 import { uid } from "./utils";
 import type { ContaServidor } from "./acoes-conta";
+import type { DadosPainel } from "@/db/painel";
+import {
+  carregarPainel,
+  criarExemplos,
+  enviarMensagemDaEquipe,
+  marcarLida,
+  mudarStatusConversa,
+  removerAgendamento,
+  salvarAgendamento,
+  salvarConhecimento,
+  salvarIntegracoes,
+  salvarPersona,
+} from "./acoes-painel";
 
 const EMPTY_PERSONA: BotPersona = {
   name: "Assistente",
@@ -45,7 +60,11 @@ const NO_INTEGRATIONS: Integrations = {
   googleCalendar: { connected: false, email: null },
 };
 
+type Resultado = { ok: true } | { ok: false; erro: string };
+
 interface PanelState {
+  /** "conta": dados no servidor. "exemplo": clínica de exemplo, só neste navegador. */
+  mode: "conta" | "exemplo" | null;
   session: { email: string } | null;
   account: Account | null;
   knowledge: KnowledgeBase;
@@ -53,11 +72,15 @@ interface PanelState {
   conversations: Conversation[];
   appointments: Appointment[];
   integrations: Integrations;
+  /** Última falha ao gravar no servidor, para o aviso do painel. */
+  syncError: string | null;
 
   signInAccount: (conta: ContaServidor) => void;
   signInDemo: () => void;
   signOut: () => void;
   updateAccount: (patch: Partial<Account>) => void;
+  reload: () => Promise<void>;
+  dismissSyncError: () => void;
 
   saveKnowledge: (kb: KnowledgeBase) => void;
   savePersona: (p: BotPersona) => void;
@@ -76,92 +99,181 @@ interface PanelState {
 
 const now = () => new Date().toISOString();
 
+// Converte o que veio do banco para o estado do painel, completando o que a
+// conta ainda não preencheu.
+function fromServer(p: DadosPainel, businessName: string) {
+  return {
+    knowledge: p.knowledge
+      ? { ...p.knowledge, businessName: p.knowledge.businessName || businessName }
+      : { ...emptyKnowledgeBase(), businessName },
+    persona: p.persona ?? EMPTY_PERSONA,
+    integrations: p.integrations ?? NO_INTEGRATIONS,
+    conversations: p.conversations,
+    appointments: p.appointments,
+  };
+}
+
 export const usePanel = create<PanelState>()(
   persist(
-    (set) => ({
-      session: null,
-      account: null,
-      knowledge: emptyKnowledgeBase(),
-      persona: EMPTY_PERSONA,
-      conversations: [],
-      appointments: [],
-      integrations: NO_INTEGRATIONS,
+    (set, get) => {
+      // Grava no servidor quando é uma conta de verdade. A tela já mudou antes;
+      // se o servidor recusar, avisa e volta ao que está no banco.
+      function sync(acao: () => Promise<Resultado>) {
+        if (get().mode !== "conta") return;
+        acao()
+          .catch((): Resultado => ({ ok: false, erro: "Sem conexão com o servidor. Confira a internet." }))
+          .then((r) => {
+            if (r.ok) return;
+            set({ syncError: r.erro });
+            void get().reload();
+          });
+      }
 
-      // Conta que veio do servidor depois do login. Se é a mesma pessoa que já
-      // usava este navegador, mantém o que está salvo aqui; se é outra (ou era a
-      // clínica de exemplo), começa do zero com o que o servidor tem.
-      signInAccount: (c) =>
-        set((s) => {
-          const account = { name: c.name, email: c.email, plan: c.plan };
-          if (s.account?.email.toLowerCase() === c.email.toLowerCase()) return { session: { email: c.email }, account };
-          return {
+      return {
+        mode: null,
+        session: null,
+        account: null,
+        knowledge: emptyKnowledgeBase(),
+        persona: EMPTY_PERSONA,
+        conversations: [],
+        appointments: [],
+        integrations: NO_INTEGRATIONS,
+        syncError: null,
+
+        // Conta que veio do servidor depois do login: tudo vem do banco.
+        signInAccount: (c) =>
+          set({
+            mode: "conta",
             session: { email: c.email },
-            account,
-            // Quem veio do mini-formulário da landing já chega com a base preenchida.
-            knowledge: c.knowledge
-              ? { ...c.knowledge, businessName: c.businessName, updatedAt: now() }
-              : { ...emptyKnowledgeBase(), businessName: c.businessName },
-            persona: EMPTY_PERSONA,
-            conversations: [],
-            appointments: [],
-            integrations: NO_INTEGRATIONS,
-          };
-        }),
+            account: { name: c.name, email: c.email, plan: c.plan },
+            syncError: null,
+            ...fromServer(c.painel, c.businessName),
+          }),
 
-      signInDemo: () =>
-        set({
-          session: { email: "demo@bemviver.com.br" },
-          account: { name: "Dra. Paula Mendes", email: "demo@bemviver.com.br", plan: "profissional" },
-          knowledge: { ...DEMO_KNOWLEDGE, updatedAt: now() },
-          persona: { ...DEMO_PERSONA, updatedAt: now() },
-          conversations: buildDemoConversations(),
-          appointments: buildDemoAppointments(),
-          integrations: {
-            whatsapp: { connected: true, number: "(11) 98765-4321" },
-            googleCalendar: { connected: false, email: null },
-          },
-        }),
+        signInDemo: () =>
+          set({
+            mode: "exemplo",
+            session: { email: "demo@bemviver.com.br" },
+            account: { name: "Dra. Paula Mendes", email: "demo@bemviver.com.br", plan: "profissional" },
+            knowledge: { ...DEMO_KNOWLEDGE, updatedAt: now() },
+            persona: { ...DEMO_PERSONA, updatedAt: now() },
+            conversations: buildDemoConversations(),
+            appointments: buildDemoAppointments(),
+            integrations: {
+              whatsapp: { connected: true, number: "(11) 98765-4321" },
+              googleCalendar: { connected: false, email: null },
+            },
+            syncError: null,
+          }),
 
-      signOut: () => set({ session: null }),
-
-      updateAccount: (patch) => set((s) => ({ account: s.account ? { ...s.account, ...patch } : s.account })),
-
-      saveKnowledge: (kb) => set({ knowledge: { ...kb, updatedAt: now() } }),
-      savePersona: (p) => set({ persona: { ...p, updatedAt: now() } }),
-
-      markRead: (id) =>
-        set((s) => ({ conversations: s.conversations.map((c) => (c.id === id ? { ...c, unread: 0 } : c)) })),
-
-      setConversationStatus: (id, status) =>
-        set((s) => ({ conversations: s.conversations.map((c) => (c.id === id ? { ...c, status } : c)) })),
-
-      sendAgentMessage: (id, text) =>
-        set((s) => ({
-          conversations: s.conversations.map((c) =>
-            c.id === id
+        // Ao sair de uma conta, nada dela fica guardado neste navegador.
+        signOut: () =>
+          set((s) =>
+            s.mode === "conta"
               ? {
-                  ...c,
-                  status: "humano",
-                  messages: [...c.messages, { id: uid(), from: "atendente", text, at: now() }],
+                  mode: null,
+                  session: null,
+                  account: null,
+                  knowledge: emptyKnowledgeBase(),
+                  persona: EMPTY_PERSONA,
+                  conversations: [],
+                  appointments: [],
+                  integrations: NO_INTEGRATIONS,
+                  syncError: null,
                 }
-              : c,
+              : { mode: null, session: null },
           ),
-        })),
 
-      addAppointment: (a) =>
-        set((s) => ({
-          appointments: [...s.appointments, { ...a, id: uid() }].sort((x, y) => x.start.localeCompare(y.start)),
-        })),
-      updateAppointment: (id, patch) =>
-        set((s) => ({ appointments: s.appointments.map((a) => (a.id === id ? { ...a, ...patch } : a)) })),
-      removeAppointment: (id) => set((s) => ({ appointments: s.appointments.filter((a) => a.id !== id) })),
+        updateAccount: (patch) => set((s) => ({ account: s.account ? { ...s.account, ...patch } : s.account })),
 
-      setIntegration: (key, value) => set((s) => ({ integrations: { ...s.integrations, [key]: value } })),
+        reload: async () => {
+          if (get().mode !== "conta") return;
+          // null: o servidor não vê mais ninguém logado (sessão expirou). Sai,
+          // e o painel leva ao login. Falha de rede (undefined) mantém a tela.
+          const p = await carregarPainel().catch(() => undefined);
+          if (p === null) get().signOut();
+          else if (p) set(fromServer(p, get().knowledge.businessName));
+        },
 
-      resetDemoData: () =>
-        set({ conversations: buildDemoConversations(), appointments: buildDemoAppointments() }),
-    }),
-    { name: "atendo-painel", version: 1, skipHydration: true },
+        dismissSyncError: () => set({ syncError: null }),
+
+        saveKnowledge: (kb) => {
+          const knowledge = { ...kb, updatedAt: now() };
+          set({ knowledge });
+          sync(() => salvarConhecimento(knowledge));
+        },
+        savePersona: (p) => {
+          const persona = { ...p, updatedAt: now() };
+          set({ persona });
+          sync(() => salvarPersona(persona));
+        },
+
+        markRead: (id) => {
+          set((s) => ({ conversations: s.conversations.map((c) => (c.id === id ? { ...c, unread: 0 } : c)) }));
+          sync(() => marcarLida(id));
+        },
+
+        setConversationStatus: (id, status) => {
+          set((s) => ({ conversations: s.conversations.map((c) => (c.id === id ? { ...c, status } : c)) }));
+          sync(() => mudarStatusConversa(id, status));
+        },
+
+        sendAgentMessage: (id, text) => {
+          const msg = { id: uid(), from: "atendente" as const, text, at: now() };
+          set((s) => ({
+            conversations: s.conversations.map((c) =>
+              c.id === id ? { ...c, status: "humano", messages: [...c.messages, msg] } : c,
+            ),
+          }));
+          sync(() => enviarMensagemDaEquipe(id, msg));
+        },
+
+        addAppointment: (a) => {
+          const novo = { ...a, id: uid() };
+          set((s) => ({ appointments: [...s.appointments, novo].sort((x, y) => x.start.localeCompare(y.start)) }));
+          sync(() => salvarAgendamento(novo));
+        },
+        updateAppointment: (id, patch) => {
+          set((s) => ({ appointments: s.appointments.map((a) => (a.id === id ? { ...a, ...patch } : a)) }));
+          const atualizado = get().appointments.find((a) => a.id === id);
+          if (atualizado) sync(() => salvarAgendamento(atualizado));
+        },
+        removeAppointment: (id) => {
+          set((s) => ({ appointments: s.appointments.filter((a) => a.id !== id) }));
+          sync(() => removerAgendamento(id));
+        },
+
+        setIntegration: (key, value) => {
+          set((s) => ({ integrations: { ...s.integrations, [key]: value } }));
+          sync(() => salvarIntegracoes(get().integrations));
+        },
+
+        // Na clínica de exemplo, troca as conversas e a agenda pelos exemplos.
+        // Numa conta, acrescenta conversas e horários de exemplo no servidor.
+        resetDemoData: () => {
+          if (get().mode !== "conta") {
+            set({ conversations: buildDemoConversations(), appointments: buildDemoAppointments() });
+            return;
+          }
+          sync(async () => {
+            const r = await criarExemplos();
+            if (r.ok) await get().reload();
+            return r;
+          });
+        },
+      };
+    },
+    {
+      name: "atendo-painel",
+      version: 2,
+      skipHydration: true,
+      // A versão 1 não sabia o modo: quem estava na clínica de exemplo continua
+      // nela; qualquer outra sessão antiga é descartada e a conta volta do servidor.
+      migrate: (old) => {
+        const s = old as Partial<PanelState>;
+        return (s.account?.email === "demo@bemviver.com.br" ? { ...s, mode: "exemplo" } : { mode: null, session: null }) as PanelState;
+      },
+    },
   ),
 );
 
