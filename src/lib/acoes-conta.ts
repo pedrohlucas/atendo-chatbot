@@ -88,6 +88,7 @@ export async function criarConta(input: {
   email: string;
   password: string;
   businessName: string;
+  plan?: string;
   knowledge?: KnowledgeBase;
 }): Promise<{ ok: true; conta: ContaServidor } | { ok: true; confirmar: true } | Falha> {
   if (!supabaseConfigurado) return SEM_SUPABASE;
@@ -119,6 +120,8 @@ export async function criarConta(input: {
     .values({
       donoId: data.user.id,
       nome: businessName,
+      // Plano escolhido na landing (?plano=...). Ainda sem cobrança: é só a escolha.
+      plano: input.plan === "profissional" ? "profissional" : "essencial",
       conhecimento: input.knowledge ? { ...input.knowledge, businessName } : null,
     })
     .onConflictDoNothing();

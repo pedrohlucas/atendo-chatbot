@@ -30,6 +30,8 @@ export default function SignUpPage() {
       email: form.email,
       password: form.password,
       businessName,
+      // Plano escolhido em "Assinar o …" na landing.
+      plan: new URLSearchParams(window.location.search).get("plano") ?? undefined,
       knowledge: draft ? draftToKnowledge(draft) : undefined,
     }).catch(() => ({ ok: false as const, erro: "Sem conexão com o servidor. Tente de novo." }));
 
