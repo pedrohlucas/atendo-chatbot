@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarCheck, Check, Hand } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// Cena guiada pela rolagem: um celular que gira a cada conversa, troca de lado
-// da tela e recebe as mensagens conforme a pessoa rola. O horário de cada
-// conversa aparece gigante no fundo. É o único momento animado da página.
+// Cena guiada pela rolagem: um celular que passeia de um lado ao outro da tela,
+// girando suavemente, enquanto a conversa rola dentro dele. É o único momento
+// animado da página.
 //
-// Movimento é escrito direto no DOM (requestAnimationFrame) para não
-// re-renderizar o React a cada quadro; o React só muda quando troca a
-// conversa ou o número de mensagens visíveis.
+// Tudo é contínuo: a rolagem define um alvo e o desenho persegue esse alvo a
+// cada quadro (requestAnimationFrame), escrevendo direto no DOM. O React não
+// re-renderiza durante a rolagem.
 
 type Outcome = "resolvido" | "agendado" | "voce";
 type Msg = { from: "cliente" | "assistente"; text: string };
@@ -110,15 +110,9 @@ function OutcomeTag({ outcome }: { outcome: Outcome }) {
   );
 }
 
-function Bubble({ m, visible = true }: { m: Msg; visible?: boolean }) {
+function Bubble({ m }: { m: Msg }) {
   return (
-    <li
-      className={cn(
-        "flex transition-[opacity,transform] duration-300 ease-out",
-        m.from === "cliente" ? "justify-end" : "justify-start",
-        visible ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0",
-      )}
-    >
+    <li className={cn("flex", m.from === "cliente" ? "justify-end" : "justify-start")}>
       <p className={cn("max-w-[86%] rounded-lg px-3 py-2 text-[0.875rem] leading-snug text-grafite shadow-sm", m.from === "cliente" ? "bg-chat-saida" : "bg-chat-entrada")}>
         {m.text}
       </p>
@@ -127,91 +121,128 @@ function Bubble({ m, visible = true }: { m: Msg; visible?: boolean }) {
 }
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const ease = (t: number) => t * t * (3 - 2 * t); // smoothstep
+const smooth = (t: number) => t * t * (3 - 2 * t);
 
 export function DayStory() {
   const sectionRef = useRef<HTMLDivElement>(null);
   const phoneRef = useRef<HTMLDivElement>(null);
-  const bigRef = useRef<HTMLParagraphElement>(null);
-  const captionRef = useRef<HTMLDivElement>(null);
+  const screenRef = useRef<HTMLDivElement>(null);
+  const threadRef = useRef<HTMLOListElement>(null);
+  const clockRef = useRef<HTMLSpanElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(0);
-  const [shown, setShown] = useState(1);
+  const captionRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const bigRefs = useRef<(HTMLParagraphElement | null)[]>([]);
   const [reduced, setReduced] = useState(false);
-  const state = useRef({ active: 0, shown: 1 });
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (mq.matches) {
-      const id = window.setTimeout(() => setReduced(true), 0);
+      const id = setTimeout(() => setReduced(true), 0);
       return () => clearTimeout(id);
     }
 
+    // Onde a conversa i termina dentro da linha do tempo do celular.
+    let anchors: number[] = [];
+    const measure = () => {
+      const thread = threadRef.current;
+      const screen = screenRef.current;
+      if (!thread || !screen) return;
+      const h = screen.clientHeight;
+      anchors = Array.from(thread.querySelectorAll<HTMLElement>("[data-conversa]")).map(
+        (el) => el.offsetTop + el.offsetHeight - h + 12,
+      );
+    };
+
+    // A rolagem vira um alvo; o valor mostrado persegue o alvo a cada quadro.
+    // É isso que tira os "degraus" da roda do mouse.
+    let target = 0;
+    let current = -1;
     let raf = 0;
-    const update = () => {
-      raf = 0;
-      const section = sectionRef.current;
-      const phone = phoneRef.current;
-      if (!section || !phone) return;
+    let lastClock = -1;
 
-      const r = section.getBoundingClientRect();
-      const total = r.height - window.innerHeight;
-      const p = clamp(-r.top / total, 0, 0.99999);
-      const f = p * N;
-      const i = Math.floor(f);
-      const t = f - i; // andamento dentro da conversa atual (0 a 1)
+    const readTarget = () => {
+      const el = sectionRef.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const total = el.offsetHeight - window.innerHeight;
+      target = clamp(-r.top / Math.max(total, 1), 0, 1);
+    };
 
+    const render = (p: number) => {
       const wide = window.innerWidth >= 1024;
-      const side = i % 2 === 0 ? 1 : -1; // direita, esquerda, direita...
       const amp = wide ? Math.min(window.innerWidth * 0.2, 300) : 0;
+      const f = p * (N - 1); // posição contínua entre as conversas
 
-      // Entrada e saída: o celular gira de lado (90°) e volta com a próxima conversa.
-      const enter = ease(clamp(t / 0.2, 0, 1));
-      const exit = ease(clamp((t - 0.8) / 0.2, 0, 1));
-      const isFirst = i === 0;
-      const isLast = i === N - 1;
-      const inAmt = isFirst ? 1 : enter;
-      const outAmt = isLast ? 0 : exit;
-      const rotY = (1 - inAmt) * 90 * side - outAmt * 90 * side;
-      const presence = Math.min(inAmt, 1 - outAmt); // 0 nas trocas, 1 no meio
+      // Linha do tempo: fica um tempo parada em cada conversa e desliza até a próxima.
+      const i = Math.floor(f);
+      const frac = f - i;
+      const move = smooth(clamp((frac - 0.35) / 0.65, 0, 1));
+      const a = anchors[i] ?? 0;
+      const b = anchors[Math.min(i + 1, N - 1)] ?? a;
+      const y = a + (b - a) * move;
+      if (threadRef.current) threadRef.current.style.transform = `translate3d(0, ${-y}px, 0)`;
 
-      const x = side * amp * (0.35 + 0.65 * presence);
-      const tilt = (0.5 - t) * 10; // inclina enquanto rola
-      const lift = (1 - presence) * 40;
-      phone.style.transform = `translate3d(${x}px, ${lift}px, 0) rotateY(${rotY + side * -8 * presence}deg) rotateX(${tilt * 0.6}deg) rotateZ(${side * tilt * 0.35}deg)`;
-
-      if (bigRef.current) {
-        bigRef.current.style.transform = `translate3d(${(0.5 - t) * 24 * side}vw, 0, 0)`;
-        bigRef.current.style.opacity = String(0.25 + 0.75 * presence);
+      // Celular: vai de um lado ao outro e gira acompanhando o caminho, sem parar de perfil.
+      const x = amp * Math.cos(f * Math.PI) * -1;
+      const ry = -Math.sin(f * Math.PI) * (wide ? 24 : 14) - (wide ? (x / amp) * 10 : 0);
+      const rz = Math.sin(f * Math.PI * 0.5) * 2.5;
+      const lift = Math.abs(Math.sin(f * Math.PI)) * -14;
+      if (phoneRef.current) {
+        phoneRef.current.style.transform = `translate3d(${x}px, ${lift}px, 0) rotateY(${ry}deg) rotateX(${4 - Math.abs(Math.sin(f * Math.PI)) * 4}deg) rotateZ(${rz}deg)`;
       }
-      if (captionRef.current) {
-        const cx = wide ? -side * amp * 1.15 : 0;
-        captionRef.current.style.transform = `translate3d(${cx}px, ${(1 - presence) * 24}px, 0)`;
-        captionRef.current.style.opacity = String(presence);
+
+      // Títulos e horários se cruzam, sem troca seca.
+      for (let k = 0; k < N; k++) {
+        const d = f - k;
+        const o = clamp(1 - Math.abs(d) * 2.4, 0, 1);
+        const cap = captionRefs.current[k];
+        if (cap) {
+          cap.style.opacity = String(o);
+          cap.style.transform = `translate3d(${-x * (wide ? 1.35 : 0)}px, ${-d * 60}px, 0)`;
+          cap.style.visibility = o > 0 ? "visible" : "hidden";
+        }
+        const big = bigRefs.current[k];
+        if (big) {
+          const ob = clamp(1 - Math.abs(d) * 1.6, 0, 1);
+          big.style.opacity = String(ob);
+          big.style.transform = `translate3d(${-d * 18}vw, 0, 0)`;
+          big.style.visibility = ob > 0 ? "visible" : "hidden";
+        }
+      }
+
+      const nearest = clamp(Math.round(f), 0, N - 1);
+      if (nearest !== lastClock && clockRef.current) {
+        clockRef.current.textContent = STEPS[nearest].time;
+        lastClock = nearest;
       }
       if (barRef.current) barRef.current.style.transform = `scaleX(${p})`;
+    };
 
-      // Mensagens chegam conforme a rolagem avança dentro da conversa.
-      const count = STEPS[i].chat.length;
-      const nextShown = clamp(Math.floor(((t - 0.12) / 0.62) * count) + 1, 1, count);
-      if (i !== state.current.active) {
-        state.current.active = i;
-        setActive(i);
-      }
-      if (nextShown !== state.current.shown) {
-        state.current.shown = nextShown;
-        setShown(nextShown);
-      }
+    const tick = () => {
+      const diff = target - current;
+      current = Math.abs(diff) < 0.0002 ? target : current + diff * 0.09;
+      render(current);
+      raf = current === target ? 0 : requestAnimationFrame(tick);
     };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(update);
+    const wake = () => {
+      readTarget();
+      if (!raf) raf = requestAnimationFrame(tick);
     };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
+    const onResize = () => {
+      measure();
+      wake();
+      render(current);
+    };
+
+    measure();
+    readTarget();
+    current = target;
+    render(current);
+    window.addEventListener("scroll", wake, { passive: true });
+    window.addEventListener("resize", onResize);
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("scroll", wake);
+      window.removeEventListener("resize", onResize);
       cancelAnimationFrame(raf);
     };
   }, []);
@@ -245,55 +276,68 @@ export function DayStory() {
     );
   }
 
-  const step = STEPS[active];
-
   return (
-    <div ref={sectionRef} style={{ height: `${N * 110}vh` }} className="relative">
+    <div ref={sectionRef} style={{ height: `${N * 90}vh` }} className="relative">
       {fullList}
-      <div aria-hidden className="sticky top-16 flex h-[calc(100vh-4rem)] items-center justify-center overflow-hidden [perspective:1400px]">
-        {/* Horário gigante no fundo */}
-        <p
-          ref={bigRef}
-          className="pointer-events-none absolute select-none text-[34vw] font-extrabold leading-none tracking-[-0.05em] text-brand-50 tabular-nums will-change-transform lg:text-[24vw]"
-        >
-          {step.time}
-        </p>
-
-        {/* Legenda do outro lado do celular */}
-        <div ref={captionRef} className="absolute top-6 z-10 w-[min(86vw,340px)] text-center will-change-transform lg:top-auto lg:text-left">
-          <p className="text-3xl font-extrabold tracking-[-0.02em] lg:text-4xl">{step.title}</p>
-          <p className="mt-2 text-[0.9375rem]">
-            <OutcomeTag outcome={step.outcome} />
+      <div aria-hidden className="sticky top-16 flex h-[calc(100vh-4rem)] items-center justify-center overflow-hidden [perspective:1600px]">
+        {/* Horários gigantes no fundo, um cruzando o outro */}
+        {STEPS.map((s, k) => (
+          <p
+            key={s.time}
+            ref={(el) => { bigRefs.current[k] = el; }}
+            className="pointer-events-none invisible absolute select-none text-[34vw] font-extrabold leading-none tracking-[-0.05em] text-brand-50 tabular-nums will-change-transform lg:text-[22vw]"
+          >
+            {s.time}
           </p>
-        </div>
+        ))}
+
+        {/* Legendas do outro lado do celular */}
+        {STEPS.map((s, k) => (
+          <div
+            key={s.time}
+            ref={(el) => { captionRefs.current[k] = el; }}
+            className="invisible absolute top-6 z-10 w-[min(86vw,340px)] text-center will-change-transform lg:top-auto lg:text-left"
+          >
+            <p className="text-3xl font-extrabold tracking-[-0.02em] lg:text-4xl">{s.title}</p>
+            <p className="mt-2 text-[0.9375rem]">
+              <OutcomeTag outcome={s.outcome} />
+            </p>
+          </div>
+        ))}
 
         {/* Celular */}
-        <div
-          ref={phoneRef}
-          className="relative mt-16 w-[min(78vw,300px)] will-change-transform [transform-style:preserve-3d] lg:mt-0"
-        >
+        <div ref={phoneRef} className="relative mt-16 w-[min(78vw,300px)] will-change-transform lg:mt-0">
           <div className="overflow-hidden rounded-[34px] border-[7px] border-grafite bg-chat-fundo shadow-[0_40px_80px_-30px_rgb(17_29_71/0.55)]">
             <div className="flex items-center justify-between bg-[#075e54] px-5 pb-1 pt-2 text-[0.75rem] font-bold text-white tabular-nums">
-              <span>{step.time}</span>
+              <span ref={clockRef}>{STEPS[0].time}</span>
               <span className="h-4 w-16 rounded-full bg-black/40" />
               <span>5G</span>
             </div>
             <div className="flex items-center gap-3 bg-[#075e54] px-4 pb-3 pt-1 text-white">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20">🩺</span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-sm font-bold">BV</span>
               <div>
                 <p className="text-sm font-bold">Clínica Bem Viver</p>
                 <p className="text-[0.6875rem] opacity-80">online agora</p>
               </div>
             </div>
-            <ol key={active} className="flex h-[min(56vh,440px)] flex-col justify-end gap-2 p-3">
-              {step.chat.map((m, k) => (
-                <Bubble key={k} m={m} visible={k < shown} />
-              ))}
-            </ol>
+            <div ref={screenRef} className="relative h-[min(52vh,420px)] overflow-hidden">
+              <ol ref={threadRef} className="flex flex-col gap-2 p-3 will-change-transform">
+                {STEPS.map((s) => (
+                  <li key={s.time} data-conversa className="flex flex-col gap-2">
+                    <p className="mx-auto my-1 rounded-md bg-folha/80 px-2 py-0.5 text-[0.6875rem] font-bold text-grafite-2 tabular-nums">
+                      Hoje, {s.time}
+                    </p>
+                    <ol className="flex flex-col gap-2">
+                      {s.chat.map((m, k) => <Bubble key={k} m={m} />)}
+                    </ol>
+                  </li>
+                ))}
+              </ol>
+            </div>
           </div>
         </div>
 
-        {/* Andamento do dia */}
+        {/* Andamento */}
         <div className="absolute inset-x-0 bottom-0 h-1 bg-pauta">
           <div ref={barRef} className="h-full origin-left bg-marca will-change-transform" style={{ transform: "scaleX(0)" }} />
         </div>
