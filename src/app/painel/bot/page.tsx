@@ -5,6 +5,7 @@ import { RotateCcw, Send, X } from "lucide-react";
 import { Button, Card, CardHeader, Field, Input, PageHeader, SaveBar, Textarea, Toggle } from "@/components/ui";
 import { previewReply } from "@/lib/bot-preview";
 import { usePanel } from "@/lib/store";
+import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import type { BotPersona, Tone } from "@/lib/types";
 import { cn, isDirty } from "@/lib/utils";
 
@@ -22,6 +23,8 @@ export default function BotPage() {
   const save = usePanel((s) => s.savePersona);
   const [p, setP] = useState<BotPersona>(saved);
   const patch = (x: Partial<BotPersona>) => setP((v) => ({ ...v, ...x }));
+  const dirty = isDirty(p, saved);
+  useUnsavedChanges(dirty);
 
   return (
     <>
@@ -122,7 +125,7 @@ export default function BotPage() {
         </div>
       </div>
 
-      <SaveBar dirty={isDirty(p, saved)} savedAt={saved.updatedAt} onReset={() => setP(saved)} onSave={() => save(p)} />
+      <SaveBar dirty={dirty} savedAt={saved.updatedAt} onReset={() => setP(saved)} onSave={() => save(p)} />
     </>
   );
 }

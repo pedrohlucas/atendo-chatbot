@@ -5,6 +5,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button, Card, CardHeader, Field, Input, PageHeader, SaveBar, Textarea, Toggle } from "@/components/ui";
 import { SEGMENTS, applySegmentTemplate, knowledgeCompleteness } from "@/lib/knowledge-schema";
 import { usePanel } from "@/lib/store";
+import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import type { KnowledgeBase, SegmentId } from "@/lib/types";
 import { WEEKDAYS, cn, isDirty, uid } from "@/lib/utils";
 
@@ -13,6 +14,7 @@ export default function KnowledgePage() {
   const save = usePanel((s) => s.saveKnowledge);
   const [kb, setKb] = useState<KnowledgeBase>(saved);
   const dirty = isDirty(kb, saved);
+  useUnsavedChanges(dirty);
   const pct = knowledgeCompleteness(kb);
 
   const patch = (p: Partial<KnowledgeBase>) => setKb((k) => ({ ...k, ...p }));
