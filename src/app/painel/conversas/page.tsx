@@ -1,0 +1,229 @@
+"use client";
+
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, Bot, CheckCheck, Hand, MessagesSquare, Search, Send, UserRound } from "lucide-react";
+import { Avatar, Badge, Button, Card, EmptyState, Input } from "@/components/ui";
+import { lastAt } from "@/lib/mock-data";
+import { usePanel } from "@/lib/store";
+import type { Conversation, ConversationStatus } from "@/lib/types";
+import { cn, formatRelative, formatTime } from "@/lib/utils";
+
+const FILTERS: { id: "todas" | ConversationStatus; label: string }[] = [
+  { id: "todas", label: "Todas" },
+  { id: "humano", label: "Aguardando você" },
+  { id: "bot", label: "Com o bot" },
+  { id: "encerrada", label: "Encerradas" },
+];
+
+const STATUS_BADGE: Record<ConversationStatus, { color: "green" | "amber" | "slate"; label: string }> = {
+  bot: { color: "green", label: "Bot atendendo" },
+  humano: { color: "amber", label: "Aguardando humano" },
+  encerrada: { color: "slate", label: "Encerrada" },
+};
+
+export default function ConversationsPage() {
+  return (
+    <Suspense>
+      <Inbox />
+    </Suspense>
+  );
+}
+
+function Inbox() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const selectedId = params.get("c");
+  const conversations = usePanel((s) => s.conversations);
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("todas");
+  const [q, setQ] = useState("");
+
+  const list = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    return conversations
+      .filter((c) => filter === "todas" || c.status === filter)
+      .filter(
+        (c) =>
+          !query ||
+          c.contactName.toLowerCase().includes(query) ||
+          c.phone.includes(query) ||
+          c.messages.some((m) => m.text.toLowerCase().includes(query)),
+      )
+      .sort((a, b) => lastAt(b).localeCompare(lastAt(a)));
+  }, [conversations, filter, q]);
+
+  const selected = conversations.find((c) => c.id === selectedId) ?? null;
+  const select = (id: string | null) => router.replace(id ? `/painel/conversas?c=${id}` : "/painel/conversas", { scroll: false });
+
+  return (
+    <>
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Conversas</h1>
+        <p className="mt-1 text-sm text-slate-500">Tudo o que o bot respondeu, e para quem. Assuma uma conversa a qualquer momento.</p>
+      </div>
+
+      <Card className="grid h-[calc(100vh-11rem)] min-h-[520px] overflow-hidden md:grid-cols-[340px_1fr]">
+        {/* Lista */}
+        <div className={cn("flex min-h-0 flex-col border-r border-slate-200", selected && "hidden md:flex")}>
+          <div className="space-y-3 border-b border-slate-100 p-3">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input className="pl-9" placeholder="Buscar nome, telefone ou mensagem" value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+            <div className="flex gap-1 overflow-x-auto">
+              {FILTERS.map((f) => {
+                const count = f.id === "todas" ? null : conversations.filter((c) => c.status === f.id).length;
+                return (
+                  <button
+                    key={f.id}
+                    onClick={() => setFilter(f.id)}
+                    className={cn(
+                      "whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium",
+                      filter === f.id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200",
+                    )}
+                  >
+                    {f.label}
+                    {f.id === "humano" && count ? ` (${count})` : ""}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <ul className="flex-1 divide-y divide-slate-100 overflow-y-auto">
+            {list.length === 0 && <li className="p-6 text-center text-sm text-slate-500">Nenhuma conversa encontrada.</li>}
+            {list.map((c) => (
+              <li key={c.id}>
+                <button
+                  onClick={() => select(c.id)}
+                  className={cn("flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-slate-50", c.id === selectedId && "bg-brand-50/60")}
+                >
+                  <Avatar name={c.contactName} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className={cn("truncate text-sm", c.unread ? "font-semibold text-slate-900" : "font-medium text-slate-700")}>{c.contactName}</p>
+                      <span className="shrink-0 text-xs text-slate-400">{formatRelative(lastAt(c))}</span>
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-2">
+                      <p className="flex-1 truncate text-sm text-slate-500">{c.messages[c.messages.length - 1]?.text}</p>
+                      {c.unread > 0 && <span className="rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-white">{c.unread}</span>}
+                    </div>
+                    {c.status === "humano" && <Badge color="amber" className="mt-1.5">Aguardando humano</Badge>}
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Detalhe */}
+        <div className={cn("min-h-0", !selected && "hidden md:block")}>
+          {selected ? (
+            <Thread key={selected.id} conversation={selected} onBack={() => select(null)} />
+          ) : (
+            <EmptyState icon={<MessagesSquare className="h-5 w-5" />} title="Selecione uma conversa" description="Escolha um contato à esquerda para ver o histórico completo." />
+          )}
+        </div>
+      </Card>
+    </>
+  );
+}
+
+function Thread({ conversation: c, onBack }: { conversation: Conversation; onBack: () => void }) {
+  const persona = usePanel((s) => s.persona);
+  const markRead = usePanel((s) => s.markRead);
+  const setStatus = usePanel((s) => s.setConversationStatus);
+  const sendAgentMessage = usePanel((s) => s.sendAgentMessage);
+  const [text, setText] = useState("");
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (c.unread) markRead(c.id);
+  }, [c.id, c.unread, markRead]);
+  useEffect(() => endRef.current?.scrollIntoView({ block: "end" }), [c.messages.length]);
+
+  const badge = STATUS_BADGE[c.status];
+  const dayOf = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
+        <button onClick={onBack} className="rounded p-1 text-slate-500 hover:bg-slate-100 md:hidden" aria-label="Voltar">
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+        <Avatar name={c.contactName} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-slate-900">{c.contactName}</p>
+          <p className="text-xs text-slate-500">{c.phone} · WhatsApp</p>
+        </div>
+        <Badge color={badge.color} className="hidden sm:inline-flex">{badge.label}</Badge>
+        {c.status === "bot" && (
+          <Button size="sm" variant="secondary" onClick={() => setStatus(c.id, "humano")}>
+            <Hand className="h-4 w-4" /> Assumir
+          </Button>
+        )}
+        {c.status === "humano" && (
+          <Button size="sm" variant="secondary" onClick={() => setStatus(c.id, "bot")}>
+            <Bot className="h-4 w-4" /> Devolver ao bot
+          </Button>
+        )}
+        {c.status !== "encerrada" && (
+          <Button size="sm" variant="ghost" onClick={() => setStatus(c.id, "encerrada")} title="Encerrar conversa">
+            <CheckCheck className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
+
+      <div className="flex-1 space-y-2 overflow-y-auto bg-[#efeae2] px-4 py-4">
+        {c.messages.map((m, i) => {
+          const day = dayOf(m.at);
+          const showDay = i === 0 || day !== dayOf(c.messages[i - 1].at);
+          const mine = m.from !== "cliente";
+          return (
+            <div key={m.id}>
+              {showDay && (
+                <p className="my-3 text-center">
+                  <span className="rounded-md bg-white/80 px-2 py-1 text-xs text-slate-500 shadow-sm">{day}</span>
+                </p>
+              )}
+              <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
+                <div className={cn("max-w-[75%] rounded-lg px-3 py-2 text-sm shadow-sm", mine ? "bg-[#d9fdd3]" : "bg-white")}>
+                  {mine && (
+                    <p className="mb-0.5 flex items-center gap-1 text-[11px] font-medium" style={{ color: m.from === "bot" ? persona.color : "#b45309" }}>
+                      {m.from === "bot" ? <><Bot className="h-3 w-3" /> {persona.name}</> : <><UserRound className="h-3 w-3" /> Equipe</>}
+                    </p>
+                  )}
+                  <p className="whitespace-pre-line text-slate-900">{m.text}</p>
+                  <p className="mt-0.5 text-right text-[10px] text-slate-400">{formatTime(m.at)}</p>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+        <div ref={endRef} />
+      </div>
+
+      {c.status === "encerrada" ? (
+        <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-sm text-slate-500">
+          Conversa encerrada.
+          <Button size="sm" variant="secondary" onClick={() => setStatus(c.id, "humano")}>Reabrir</Button>
+        </div>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!text.trim()) return;
+            sendAgentMessage(c.id, text.trim());
+            setText("");
+          }}
+          className="border-t border-slate-200 p-3"
+        >
+          {c.status === "bot" && <p className="mb-2 text-xs text-slate-500">Ao enviar uma mensagem, você assume a conversa e o bot para de responder este contato.</p>}
+          <div className="flex gap-2">
+            <Input placeholder="Responder como equipe…" value={text} onChange={(e) => setText(e.target.value)} />
+            <Button type="submit" aria-label="Enviar" className="px-3"><Send className="h-4 w-4" /></Button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
