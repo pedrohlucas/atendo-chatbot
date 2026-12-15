@@ -32,3 +32,8 @@ export function formatRelative(iso: string) {
 export function sameDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
+
+/** Compara dois objetos de formulário ignorando o carimbo de "salvo em". */
+export function isDirty<T extends { updatedAt: string | null }>(draft: T, saved: T) {
+  return JSON.stringify({ ...draft, updatedAt: null }) !== JSON.stringify({ ...saved, updatedAt: null });
+}
