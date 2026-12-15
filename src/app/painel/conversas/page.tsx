@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Bot, CheckCheck, Hand, MessagesSquare, Search, Send, UserRound } from "lucide-react";
@@ -35,9 +36,20 @@ function Inbox() {
   const params = useSearchParams();
   const selectedId = params.get("c");
   const conversations = usePanel((s) => s.conversations);
-  const initialFilter = FILTERS.find((f) => f.id === params.get("f"))?.id ?? "todas";
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>(initialFilter);
-  const [q, setQ] = useState("");
+  // Filtro, busca e conversa aberta ficam na URL: dá para compartilhar o
+  // link, usar voltar/avançar e abrir uma conversa em outra aba.
+  const filter = FILTERS.find((f) => f.id === params.get("f"))?.id ?? "todas";
+  const [q, setQ] = useState(() => params.get("q") ?? "");
+  const hrefWith = (patch: Record<string, string | null>) => {
+    const next = new URLSearchParams(params.toString());
+    for (const [k, v] of Object.entries(patch)) {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    }
+    const qs = next.toString();
+    return qs ? `/painel/conversas?${qs}` : "/painel/conversas";
+  };
+  const go = (patch: Record<string, string | null>) => router.replace(hrefWith(patch), { scroll: false });
 
   const list = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -54,7 +66,6 @@ function Inbox() {
   }, [conversations, filter, q]);
 
   const selected = conversations.find((c) => c.id === selectedId) ?? null;
-  const select = (id: string | null) => router.replace(id ? `/painel/conversas?c=${id}` : "/painel/conversas", { scroll: false });
 
   return (
     <>
@@ -69,17 +80,21 @@ function Inbox() {
           <div className="space-y-3 border-b border-slate-100 p-3">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input type="search" aria-label="Buscar conversas" autoComplete="off" className="pl-9" placeholder="Buscar nome, telefone ou mensagem…" value={q} onChange={(e) => setQ(e.target.value)} />
+              <Input type="search" aria-label="Buscar conversas" autoComplete="off" className="pl-9" placeholder="Buscar nome, telefone ou mensagem…" value={q} onChange={(e) => {
+                  setQ(e.target.value);
+                  go({ q: e.target.value.trim() || null });
+                }} />
             </div>
-            <div className="flex gap-1 overflow-x-auto">
+            <div className="flex gap-1 overflow-x-auto" role="group" aria-label="Filtrar conversas">
               {FILTERS.map((f) => {
                 const count = f.id === "todas" ? null : conversations.filter((c) => c.status === f.id).length;
                 return (
                   <button
                     key={f.id}
-                    onClick={() => setFilter(f.id)}
+                    onClick={() => go({ f: f.id === "todas" ? null : f.id })}
+                    aria-pressed={filter === f.id}
                     className={cn(
-                      "whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium",
+                      "whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition-colors",
                       filter === f.id ? "bg-brand-600 text-white" : "bg-papel text-grafite hover:bg-brand-50",
                     )}
                   >
@@ -90,12 +105,15 @@ function Inbox() {
               })}
             </div>
           </div>
-          <ul className="flex-1 divide-y divide-slate-100 overflow-y-auto">
+          <ul className="flex-1 divide-y divide-slate-100 overflow-y-auto" aria-label={`${list.length} conversas`}>
             {list.length === 0 && <li className="p-6 text-center text-sm text-slate-500">Nenhuma conversa encontrada.</li>}
             {list.map((c) => (
-              <li key={c.id}>
-                <button
-                  onClick={() => select(c.id)}
+              <li key={c.id} className="[contain-intrinsic-size:auto_76px] [content-visibility:auto]">
+                <Link
+                  href={hrefWith({ c: c.id })}
+                  replace
+                  scroll={false}
+                  aria-current={c.id === selectedId ? "true" : undefined}
                   className={cn("flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-slate-50", c.id === selectedId && "bg-brand-50")}
                 >
                   <Avatar name={c.contactName} />
@@ -110,7 +128,7 @@ function Inbox() {
                     </div>
                     {c.status === "humano" && <p className="mt-1 text-xs font-bold"><span className="marca-texto">Espera você</span></p>}
                   </div>
-                </button>
+                </Link>
               </li>
             ))}
           </ul>
@@ -119,7 +137,7 @@ function Inbox() {
         {/* Detalhe */}
         <div className={cn("min-h-0", !selected && "hidden md:block")}>
           {selected ? (
-            <Thread key={selected.id} conversation={selected} onBack={() => select(null)} />
+            <Thread key={selected.id} conversation={selected} onBack={() => go({ c: null })} />
           ) : (
             <EmptyState icon={<MessagesSquare className="h-5 w-5" />} title="Selecione uma conversa" description="Escolha um contato à esquerda para ver o histórico completo." />
           )}
@@ -176,7 +194,7 @@ function Thread({ conversation: c, onBack }: { conversation: Conversation; onBac
         )}
       </div>
 
-      <div className="flex-1 space-y-2 overflow-y-auto bg-chat-fundo px-4 py-4">
+      <div role="log" aria-live="polite" aria-label={`Mensagens com ${c.contactName}`} className="flex-1 space-y-2 overflow-y-auto bg-chat-fundo px-4 py-4">
         {c.messages.map((m, i) => {
           const day = dayOf(m.at);
           const showDay = i === 0 || day !== dayOf(c.messages[i - 1].at);

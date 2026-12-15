@@ -50,12 +50,13 @@ export default function KnowledgePage() {
                     key={s.id}
                     type="button"
                     onClick={() => setKb((k) => applySegmentTemplate(k, s.id as SegmentId))}
+                    aria-pressed={kb.segment === s.id}
                     className={cn(
                       "flex flex-col items-center gap-1 rounded-lg border px-2 py-3 text-center text-xs font-medium transition-colors",
                       kb.segment === s.id ? "border-brand-500 bg-brand-50 text-brand-700" : "border-slate-200 text-slate-600 hover:bg-slate-50",
                     )}
                   >
-                    <span className="text-xl">{s.emoji}</span>
+                    <span className="text-xl" aria-hidden>{s.emoji}</span>
                     {s.label}
                   </button>
                 ))}

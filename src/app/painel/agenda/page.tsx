@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Bot, CalendarDays, ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { Badge, Button, Card, Dialog, Field, Input, PageHeader, Select, Textarea } from "@/components/ui";
 import { usePanel } from "@/lib/store";
@@ -28,7 +29,19 @@ export default function AgendaPage() {
   const appointments = usePanel((s) => s.appointments);
   const knowledge = usePanel((s) => s.knowledge);
   const google = usePanel((s) => s.integrations.googleCalendar);
-  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
+  // A semana visível fica na URL (?semana=2026-12-13) para o voltar do navegador funcionar.
+  const router = useRouter();
+  const params = useSearchParams();
+  const weekStart = useMemo(() => {
+    const raw = params.get("semana");
+    const parsed = raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T00:00:00`) : null;
+    return startOfWeek(parsed && !isNaN(parsed.getTime()) ? parsed : new Date());
+  }, [params]);
+  const setWeekStart = (d: Date) => {
+    const isCurrent = sameDay(startOfWeek(d), startOfWeek(new Date()));
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    router.replace(isCurrent ? "/painel/agenda" : `/painel/agenda?semana=${iso}`, { scroll: false });
+  };
   const [draft, setDraft] = useState<Draft | null>(null);
 
   const days = Array.from({ length: 7 }, (_, i) => {
@@ -47,12 +60,11 @@ export default function AgendaPage() {
   }, [knowledge.hours]);
   const hours = Array.from({ length: lastHour - firstHour }, (_, i) => firstHour + i);
 
-  const shift = (n: number) =>
-    setWeekStart((w) => {
-      const x = new Date(w);
-      x.setDate(x.getDate() + n * 7);
-      return x;
-    });
+  const shift = (n: number) => {
+    const x = new Date(weekStart);
+    x.setDate(x.getDate() + n * 7);
+    setWeekStart(x);
+  };
 
   const weekEnd = new Date(weekStart);
   weekEnd.setDate(weekEnd.getDate() + 6);

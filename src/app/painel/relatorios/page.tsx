@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { BarChart3 } from "lucide-react";
 import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
@@ -42,8 +43,18 @@ export default function ReportsPage() {
   const AXIS = { fontSize: 11, fill: C.tick };
   const conversations = usePanel((s) => s.conversations);
   const appointments = usePanel((s) => s.appointments);
-  const [days, setDays] = useState(30);
-  const [showTable, setShowTable] = useState(false);
+  // Período e modo tabela ficam na URL (?periodo=7&tabela=1).
+  const router = useRouter();
+  const params = useSearchParams();
+  const days = PERIODS.find((p) => String(p.days) === params.get("periodo"))?.days ?? 30;
+  const showTable = params.get("tabela") === "1";
+  const setParam = (key: string, value: string | null) => {
+    const next = new URLSearchParams(params.toString());
+    if (value) next.set(key, value);
+    else next.delete(key);
+    const qs = next.toString();
+    router.replace(qs ? `/painel/relatorios?${qs}` : "/painel/relatorios", { scroll: false });
+  };
 
   const data = useMemo(() => {
     const now = new Date();
@@ -79,12 +90,13 @@ export default function ReportsPage() {
         title="Relatórios"
         description="Quanto a assistente atendeu, quanto agendou e quando seus clientes mais procuram você."
         action={
-          <div className="flex rounded-md border border-pauta bg-folha p-0.5">
+          <div className="flex rounded-md border border-pauta bg-folha p-0.5" role="group" aria-label="Período">
             {PERIODS.map((p) => (
               <button
                 key={p.days}
-                onClick={() => setDays(p.days)}
-                className={cn("rounded-md px-3 py-1.5 text-sm font-medium", days === p.days ? "bg-brand-600 text-white" : "text-slate-600 hover:bg-slate-50")}
+                onClick={() => setParam("periodo", p.days === 30 ? null : String(p.days))}
+                aria-pressed={days === p.days}
+                className={cn("rounded-md px-3 py-1.5 text-sm font-medium transition-colors", days === p.days ? "bg-brand-600 text-white" : "text-slate-600 hover:bg-slate-50")}
               >
                 {p.label}
               </button>
@@ -111,7 +123,7 @@ export default function ReportsPage() {
             <CardHeader
               title="Conversas por dia"
               action={
-                <button onClick={() => setShowTable((v) => !v)} className="text-sm font-medium text-brand-700 hover:underline">
+                <button onClick={() => setParam("tabela", showTable ? null : "1")} aria-pressed={showTable} className="text-sm font-medium text-brand-700 hover:underline">
                   {showTable ? "Ver gráfico" : "Ver tabela"}
                 </button>
               }
@@ -186,7 +198,7 @@ export default function ReportsPage() {
           </div>
 
           <Card>
-            <CardHeader title="Mapa de calor da semana" description="Quando as conversas começam, por dia da semana e hora. Quanto mais escuro, mais movimento." />
+            <CardHeader title="Mapa de calor da semana" description="Quando as conversas começam, por dia da semana e hora. Quanto mais forte a cor, mais movimento." />
             <div className="overflow-x-auto p-5">
               <div className="inline-grid min-w-full gap-[2px]" style={{ gridTemplateColumns: `40px repeat(${hoursShown.length}, minmax(28px, 1fr))` }}>
                 <div />
@@ -216,7 +228,7 @@ function Row({ seq, day, values, hours, max }: { seq: string[]; day: number; val
         const level = v === 0 ? 0 : Math.min(seq.length - 1, 1 + Math.floor((v / max) * (seq.length - 2)));
         const label = `${WEEKDAYS_SHORT[day]} ${hours[i]}h: ${v} conversa${v === 1 ? "" : "s"}`;
         return (
-          <div key={i} className="group relative h-7 rounded-sm" style={{ background: seq[level] }} aria-label={label}>
+          <div key={i} role="img" className="group relative h-7 rounded-sm" style={{ background: seq[level] }} aria-label={label}>
             <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-[#111827] px-2 py-1 text-xs text-white group-hover:block">
               {label}
             </span>

@@ -10,7 +10,18 @@ import type { BotPersona, Tone } from "@/lib/types";
 import { cn, isDirty } from "@/lib/utils";
 
 const AVATARS = ["🤖", "👩‍⚕️", "👨‍⚕️", "🦷", "⚖️", "💆", "🐾", "😊", "🌿", "💬"];
-const COLORS = ["#059669", "#0284c7", "#7c3aed", "#db2777", "#ea580c", "#0f172a"];
+const COLORS = [
+  { hex: "#059669", name: "Verde" },
+  { hex: "#0284c7", name: "Azul" },
+  { hex: "#7c3aed", name: "Roxo" },
+  { hex: "#db2777", name: "Rosa" },
+  { hex: "#ea580c", name: "Laranja" },
+  { hex: "#0f172a", name: "Grafite" },
+];
+const AVATAR_NAMES: Record<string, string> = {
+  "🤖": "Robô", "👩‍⚕️": "Médica", "👨‍⚕️": "Médico", "🦷": "Dente", "⚖️": "Balança",
+  "💆": "Massagem", "🐾": "Patinha", "😊": "Sorriso", "🌿": "Folha", "💬": "Balão de conversa",
+};
 const TONES: { id: Tone; label: string; example: string }[] = [
   { id: "formal", label: "Formal", example: "Olá. Em que posso ajudá-lo?" },
   { id: "amigavel", label: "Amigável", example: "Oi! Como posso te ajudar hoje?" },
@@ -40,12 +51,13 @@ export default function BotPage() {
                   <Input name="assistantName" autoComplete="off" value={p.name} onChange={(e) => patch({ name: e.target.value })} />
                 </Field>
                 <div>
-                  <p className="mb-1.5 text-sm font-medium text-slate-700">Cor</p>
-                  <div className="flex h-10 items-center gap-2">
-                    {COLORS.map((c) => (
+                  <p id="rotulo-cor" className="mb-1.5 text-sm font-bold text-grafite">Cor</p>
+                  <div className="flex h-10 items-center gap-2" role="group" aria-labelledby="rotulo-cor">
+                    {COLORS.map(({ hex: c, name }) => (
                       <button
                         key={c}
-                        aria-label={`Cor ${c}`}
+                        aria-label={name}
+                        aria-pressed={p.color === c}
                         onClick={() => patch({ color: c })}
                         className={cn("h-7 w-7 rounded-full ring-offset-2 transition", p.color === c && "ring-2 ring-grafite")}
                         style={{ background: c }}
@@ -55,12 +67,14 @@ export default function BotPage() {
                 </div>
               </div>
               <div>
-                <p className="mb-1.5 text-sm font-medium text-slate-700">Avatar</p>
-                <div className="flex flex-wrap gap-2">
+                <p id="rotulo-avatar" className="mb-1.5 text-sm font-bold text-grafite">Avatar</p>
+                <div className="flex flex-wrap gap-2" role="group" aria-labelledby="rotulo-avatar">
                   {AVATARS.map((a) => (
                     <button
                       key={a}
                       onClick={() => patch({ avatar: a })}
+                      aria-label={AVATAR_NAMES[a] ?? a}
+                      aria-pressed={p.avatar === a}
                       className={cn(
                         "flex h-11 w-11 items-center justify-center rounded-full border text-xl transition",
                         p.avatar === a ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:bg-slate-50",
@@ -85,6 +99,7 @@ export default function BotPage() {
                   <button
                     key={t.id}
                     onClick={() => patch({ tone: t.id })}
+                    aria-pressed={p.tone === t.id}
                     className={cn(
                       "rounded-lg border p-3 text-left transition",
                       p.tone === t.id ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:bg-slate-50",
@@ -203,7 +218,7 @@ function ChatPreview({ persona }: { persona: BotPersona }) {
           <RotateCcw className="h-4 w-4" />
         </button>
       </div>
-      <div className="h-96 space-y-2 overflow-y-auto bg-chat-fundo p-4">
+      <div role="log" aria-live="polite" aria-label="Conversa de teste" className="h-96 space-y-2 overflow-y-auto bg-chat-fundo p-4">
         <Bubble from="bot" text={persona.greeting} />
         {msgs.map((m, i) => (
           <Bubble key={i} {...m} />

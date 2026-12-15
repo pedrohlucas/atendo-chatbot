@@ -23,16 +23,16 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen">
-      <aside className={`fixed inset-y-0 left-0 hidden w-64 border-r border-pauta ${ready ? "lg:block" : ""}`}>
-        <Sidebar />
-      </aside>
-
       <a
         href="#conteudo"
         className="sr-only z-50 rounded-md bg-brand-600 px-4 py-2 font-bold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
       >
         Pular para o conteúdo
       </a>
+
+      <aside className={`fixed inset-y-0 left-0 hidden w-64 border-r border-pauta ${ready ? "lg:block" : ""}`}>
+        <Sidebar />
+      </aside>
 
       {mobileOpen && (
         <Dialog onClose={() => setMobileOpen(false)} labelledBy="menu-titulo" placement="left" className="h-full w-64 overflow-y-auto shadow-xl lg:hidden">
