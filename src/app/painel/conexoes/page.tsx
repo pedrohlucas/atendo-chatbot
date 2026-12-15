@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CalendarDays, CheckCircle2, MessageCircle, QrCode } from "lucide-react";
-import { Badge, Button, Card, Field, Input, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, ConfirmDialog, Field, Input, PageHeader } from "@/components/ui";
 import { usePanel } from "@/lib/store";
 
 // As conexões reais (API oficial do WhatsApp e OAuth do Google) entram na fase
@@ -12,6 +12,7 @@ export default function ConnectionsPage() {
   const { integrations, setIntegration, knowledge, account } = usePanel();
   const [connecting, setConnecting] = useState(false);
   const [number, setNumber] = useState(knowledge.phone);
+  const [disconnecting, setDisconnecting] = useState<"whatsapp" | "googleCalendar" | null>(null);
 
   return (
     <>
@@ -33,7 +34,7 @@ export default function ConnectionsPage() {
             {integrations.whatsapp.connected ? (
               <div className="flex items-center justify-between">
                 <p className="text-sm text-slate-700">Número: <span className="font-medium">{integrations.whatsapp.number}</span></p>
-                <Button variant="danger" size="sm" onClick={() => setIntegration("whatsapp", { connected: false, number: null })}>Desconectar</Button>
+                <Button variant="danger" size="sm" onClick={() => setDisconnecting("whatsapp")}>Desconectar</Button>
               </div>
             ) : connecting ? (
               <div className="flex flex-col items-center gap-3 text-center">
@@ -70,7 +71,7 @@ export default function ConnectionsPage() {
             {integrations.googleCalendar.connected ? (
               <div className="flex items-center justify-between">
                 <p className="text-sm text-slate-700">Conta: <span className="font-medium">{integrations.googleCalendar.email}</span></p>
-                <Button variant="danger" size="sm" onClick={() => setIntegration("googleCalendar", { connected: false, email: null })}>Desconectar</Button>
+                <Button variant="danger" size="sm" onClick={() => setDisconnecting("googleCalendar")}>Desconectar</Button>
               </div>
             ) : (
               <div className="flex items-center justify-between gap-4">
@@ -81,6 +82,31 @@ export default function ConnectionsPage() {
           </div>
         </Card>
       </div>
+
+      {disconnecting === "whatsapp" && (
+        <ConfirmDialog
+          title="Desconectar o WhatsApp?"
+          description="A assistente para de responder seus clientes na hora. As conversas que já aconteceram continuam salvas."
+          confirmLabel="Desconectar WhatsApp"
+          onCancel={() => setDisconnecting(null)}
+          onConfirm={() => {
+            setIntegration("whatsapp", { connected: false, number: null });
+            setDisconnecting(null);
+          }}
+        />
+      )}
+      {disconnecting === "googleCalendar" && (
+        <ConfirmDialog
+          title="Desconectar o Google Agenda?"
+          description="A assistente deixa de ver seus horários livres no Google e passa a usar só a agenda do painel."
+          confirmLabel="Desconectar Google Agenda"
+          onCancel={() => setDisconnecting(null)}
+          onConfirm={() => {
+            setIntegration("googleCalendar", { connected: false, email: null });
+            setDisconnecting(null);
+          }}
+        />
+      )}
     </>
   );
 }

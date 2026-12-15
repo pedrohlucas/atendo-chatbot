@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Bot, CalendarDays, ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
-import { Badge, Button, Card, Field, Input, PageHeader, Select, Textarea } from "@/components/ui";
+import { Badge, Button, Card, Dialog, Field, Input, PageHeader, Select, Textarea } from "@/components/ui";
 import { usePanel } from "@/lib/store";
 import type { Appointment, AppointmentStatus } from "@/lib/types";
 import { WEEKDAYS_SHORT, cn, formatTime, sameDay } from "@/lib/utils";
@@ -180,6 +180,11 @@ function AppointmentDialog({ draft, onClose }: { draft: Draft; onClose: () => vo
   const update = usePanel((s) => s.updateAppointment);
   const remove = usePanel((s) => s.removeAppointment);
   const [a, setA] = useState<Draft>(draft);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  // Ao pedir para excluir, o foco vai para a opção segura (manter).
+  useEffect(() => {
+    if (confirmDelete) document.getElementById("manter-horario")?.focus();
+  }, [confirmDelete]);
   const patch = (p: Partial<Draft>) => setA((x) => ({ ...x, ...p }));
 
   function submit(e: React.FormEvent) {
@@ -190,11 +195,10 @@ function AppointmentDialog({ draft, onClose }: { draft: Draft; onClose: () => vo
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <Card className="relative w-full max-w-lg">
+    <Dialog onClose={onClose} labelledBy="agendamento-titulo" className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto">
+      <Card>
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-          <h2 className="font-semibold">{a.id ? "Editar agendamento" : "Novo agendamento"}</h2>
+          <h2 id="agendamento-titulo" className="font-bold">{a.id ? "Editar agendamento" : "Novo agendamento"}</h2>
           <div className="flex items-center gap-2">
             {a.source === "bot" && <Badge color="green"><Bot className="h-3 w-3" /> marcado pela assistente</Badge>}
             <button onClick={onClose} className="rounded p-1 text-slate-400 hover:bg-slate-100" aria-label="Fechar"><X className="h-4 w-4" /></button>
@@ -237,17 +241,27 @@ function AppointmentDialog({ draft, onClose }: { draft: Draft; onClose: () => vo
             </Select>
           </Field>
           <Field label="Observações"><Textarea rows={2} value={a.notes} onChange={(e) => patch({ notes: e.target.value })} /></Field>
-          <div className="flex items-center justify-between pt-2">
-            {a.id ? (
-              <Button type="button" variant="danger" onClick={() => { remove(a.id!); onClose(); }}>Excluir</Button>
-            ) : <span />}
-            <div className="flex gap-2">
-              <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-              <Button type="submit">Salvar</Button>
+          {confirmDelete ? (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-3">
+              <p className="text-sm">Excluir o horário de {a.clientName || "este cliente"}? Não dá para desfazer.</p>
+              <div className="flex gap-2">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmDelete(false)} id="manter-horario">Manter</Button>
+                <Button type="button" variant="danger" size="sm" onClick={() => { remove(a.id!); onClose(); }}>Excluir horário</Button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="flex items-center justify-between pt-2">
+              {a.id ? (
+                <Button type="button" variant="danger" onClick={() => setConfirmDelete(true)}>Excluir</Button>
+              ) : <span />}
+              <div className="flex gap-2">
+                <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
+                <Button type="submit">{a.id ? "Salvar alterações" : "Agendar"}</Button>
+              </div>
+            </div>
+          )}
         </form>
       </Card>
-    </div>
+    </Dialog>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Badge, Button, Card, CardHeader, Field, Input, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, ConfirmDialog, Field, Input, PageHeader } from "@/components/ui";
 import { usePanel } from "@/lib/store";
 import type { Account } from "@/lib/types";
 
@@ -20,6 +20,7 @@ export default function AccountPage() {
   const resetDemoData = usePanel((s) => s.resetDemoData);
   const [name, setName] = useState(account.name);
   const [saved, setSaved] = useState(false);
+  const [confirm, setConfirm] = useState<"reset" | "wipe" | null>(null);
 
   return (
     <>
@@ -58,21 +59,42 @@ export default function AccountPage() {
         <Card>
           <CardHeader title="Dados de desenvolvimento" description="Enquanto não temos servidor, tudo fica salvo neste navegador." />
           <div className="flex flex-wrap gap-3 p-5">
-            <Button variant="secondary" onClick={resetDemoData}>Gerar conversas e agenda de exemplo</Button>
+            <Button variant="secondary" onClick={() => setConfirm("reset")}>Gerar conversas e agenda de exemplo</Button>
             <Button
               variant="danger"
-              onClick={() => {
-                if (!confirm("Apagar todos os dados deste navegador?")) return;
-                localStorage.removeItem("atendo-painel");
-                router.push("/login");
-                location.reload();
-              }}
+              onClick={() => setConfirm("wipe")}
             >
               Apagar dados locais
             </Button>
           </div>
         </Card>
       </div>
+
+      {confirm === "reset" && (
+        <ConfirmDialog
+          title="Trocar conversas e agenda pelos exemplos?"
+          description="As conversas e os horários atuais deste navegador serão substituídos por dados de exemplo."
+          confirmLabel="Trocar pelos exemplos"
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => {
+            resetDemoData();
+            setConfirm(null);
+          }}
+        />
+      )}
+      {confirm === "wipe" && (
+        <ConfirmDialog
+          title="Apagar todos os dados deste navegador?"
+          description="Conta, informações do negócio, jeito de falar, conversas e agenda serão apagados. Não dá para desfazer."
+          confirmLabel="Apagar tudo"
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => {
+            localStorage.removeItem("atendo-painel");
+            router.push("/login");
+            location.reload();
+          }}
+        />
+      )}
     </>
   );
 }
