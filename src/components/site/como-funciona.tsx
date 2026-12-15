@@ -6,7 +6,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { cn } from "@/lib/utils";
 
 // "Como funciona": um celular com uma conversa de verdade da assistente, guiado
-// pela rolagem. Ele vai da direita para a esquerda, volta ao centro menor com
+// pela rolagem. Ele nasce no topo da página (no espaço #hero-celular), desce
+// até esta seção, vai da direita para a esquerda, volta ao centro menor com
 // os recursos ao redor e, no fim, a tela dele cresce até virar o fundo da
 // seção dos três passos. Tudo avança e volta junto com a rolagem (GSAP +
 // ScrollTrigger com scrub); nada roda sozinho com tempo fixo.
@@ -63,16 +64,62 @@ export function ComoFunciona() {
         const Y1 = d ? 0 : -6;
         const S0 = d ? 1 : 0.7;
 
-        gsap.set(".cf-phone", { x: `${X}vw`, y: `${Y0}vh`, rotateY: -R, scale: S0 });
-        gsap.set(".cf-msg", { opacity: 0, y: 12, scale: 0.96 });
+        const pin = scope.querySelector<HTMLElement>(".cf-pin");
+        const phone = scope.querySelector<HTMLElement>(".cf-phone");
+        const spot = document.getElementById("hero-celular");
+        if (!pin || !phone) return;
+
+        // A primeira mensagem do cliente já está na tela desde o topo.
+        gsap.set(".cf-msg:not(.cf-m1)", { opacity: 0, y: 12, scale: 0.96 });
+
+        // Onde o celular fica no topo da página, em relação ao lugar dele aqui.
+        // Mede o espaço reservado no topo e o centro natural do celular (o
+        // centro desta seção antes de ela grudar), ambos sem transform.
+        const start = () => {
+          if (!spot) return { x: (innerWidth * X) / 100, y: (innerHeight * Y0) / 100, scale: S0 };
+          const a = spot.getBoundingClientRect();
+          const sec = scope.getBoundingClientRect();
+          return {
+            x: a.left + a.width / 2 - (sec.left + sec.width / 2),
+            y: a.top + a.height / 2 - (sec.top + pin.offsetHeight / 2),
+            scale: a.width / phone.offsetWidth,
+          };
+        };
+
+        // Enquanto o celular desce do topo, ele precisa aparecer fora desta
+        // seção; depois que ela gruda, volta a cortar o que passar da tela.
+        const solta = (on: boolean) => {
+          pin.style.overflowX = on ? "clip" : "";
+          pin.style.overflowY = on ? "visible" : "";
+        };
+
+        // 0) do topo da página até aqui: o celular desce e o texto aparece
+        gsap
+          .timeline({
+            defaults: { ease: "power1.inOut" },
+            scrollTrigger: {
+              start: 0,
+              endTrigger: scope,
+              end: "top 64px",
+              scrub: 1,
+              invalidateOnRefresh: true,
+              onRefresh: (self) => solta(self.progress < 1),
+              onUpdate: (self) => solta(self.progress < 1),
+            },
+          })
+          .fromTo(
+            phone,
+            { x: () => start().x, y: () => start().y, scale: () => start().scale, rotateY: 0 },
+            { x: `${X}vw`, y: `${Y0}vh`, scale: S0, rotateY: -R, duration: 1 },
+          )
+          .fromTo(".cf-hero > div", { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.3 }, 0.7);
         const show = { opacity: 1, y: 0, scale: 1, duration: 0.3, ease: "back.out(1.6)" };
 
         // Escala que faz a tela do celular cobrir a área visível
         // (offsetWidth ignora transforms, então mede o tamanho original).
         const zoom = () => {
           const s = scope.querySelector<HTMLElement>(".cf-screen");
-          const pin = scope.querySelector<HTMLElement>(".cf-pin");
-          if (!s || !pin) return 6;
+          if (!s) return 6;
           return Math.max(pin.clientWidth / s.offsetWidth, pin.clientHeight / s.offsetHeight) * 1.25;
         };
 
@@ -88,10 +135,16 @@ export function ComoFunciona() {
         });
 
         // 1) direita -> esquerda, primeiras mensagens
-        tl.to(".cf-hero > div", { autoAlpha: 0, y: -40, duration: 0.8 }, 0.3)
-          .to(".cf-phone", { x: `${-X}vw`, y: `${Y1}vh`, rotateY: R, duration: 1.3 }, 0.3)
-          .to(".cf-m1", show, 0.8)
-          .to(".cf-m2", show, 1.3)
+        // Os pontos de partida são explícitos: o trecho 0 também mexe nestes elementos.
+        const fixo = { immediateRender: false };
+        tl.fromTo(".cf-hero > div", { autoAlpha: 1, y: 0 }, { autoAlpha: 0, y: -40, duration: 0.8, ...fixo }, 0.3)
+          .fromTo(
+            phone,
+            { x: `${X}vw`, y: `${Y0}vh`, rotateY: -R, scale: S0 },
+            { x: `${-X}vw`, y: `${Y1}vh`, rotateY: R, duration: 1.3, ...fixo },
+            0.3,
+          )
+          .to(".cf-m2", show, 1.1)
           .fromTo(".cf-side", { autoAlpha: 0, x: 40 }, { autoAlpha: 1, x: 0, duration: 0.8 }, 0.9)
           // 2) centro e menor, recursos nas laterais, resto da conversa
           .to(".cf-side", { autoAlpha: 0, y: -30, duration: 0.6 }, 2.4)
@@ -135,7 +188,7 @@ export function ComoFunciona() {
       >
         <div className="cf-pin sticky top-16 h-[calc(100svh-4rem)] overflow-hidden motion-reduce:relative motion-reduce:top-0 motion-reduce:h-[max(640px,calc(100svh-4rem))]">
           {/* Abertura, à esquerda */}
-          <div className="cf-hero pointer-events-none absolute inset-0 z-[2] flex items-center px-[max(24px,7vw)] motion-reduce:hidden max-[759px]:items-start max-[759px]:px-4 max-[759px]:pt-5">
+          <div className="cf-hero pointer-events-none absolute inset-0 z-[2] flex items-center [&>div]:motion-safe:invisible [&>div]:motion-safe:opacity-0 px-[max(24px,7vw)] motion-reduce:hidden max-[759px]:items-start max-[759px]:px-4 max-[759px]:pt-5">
             <div className="pointer-events-auto max-w-[min(500px,40vw)] max-[759px]:max-w-none max-[759px]:rounded-[18px] max-[759px]:bg-folha/90 max-[759px]:p-4">
               <h2
                 id="como-funciona-titulo"
@@ -265,7 +318,8 @@ function Bubble({ id, from, text }: { id: string; from: "cliente" | "assistente"
   return (
     <p
       className={cn(
-        `cf-msg cf-${id} max-w-[80%] rounded-lg px-3 py-2 text-[0.8125rem] leading-snug max-[759px]:max-w-[88%] max-[759px]:px-2.5 max-[759px]:py-1.5 max-[759px]:text-[0.6875rem] text-grafite opacity-0 shadow-sm motion-reduce:opacity-100`,
+        `cf-msg cf-${id} max-w-[80%] rounded-lg px-3 py-2 text-[0.8125rem] leading-snug max-[759px]:max-w-[88%] max-[759px]:px-2.5 max-[759px]:py-1.5 max-[759px]:text-[0.6875rem] text-grafite shadow-sm motion-reduce:opacity-100`,
+        id !== "m1" && "opacity-0",
         from === "cliente" ? "self-end rounded-br-sm bg-chat-saida" : "self-start rounded-bl-sm bg-chat-entrada",
       )}
     >

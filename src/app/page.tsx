@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ComoFunciona } from "@/components/site/como-funciona";
-import { HeroDemo } from "@/components/site/hero-demo";
 import { QuickSetupForm } from "@/components/site/quick-setup-form";
 import { SegmentExamples } from "@/components/site/segment-examples";
 import { BRAND } from "@/lib/brand";
@@ -99,7 +98,12 @@ export default function LandingPage() {
             </div>
             <p className="mt-4 text-sm text-grafite-2">Leva uns 2 minutos. Nada é cobrado antes de você escolher o plano.</p>
           </div>
-          <HeroDemo />
+          {/* Espaço do celular: ele nasce aqui e desce até "Como funciona" com a rolagem. */}
+          <div
+            id="hero-celular"
+            aria-hidden
+            className="mx-auto aspect-[9/19.5] w-[min(260px,62vw)] motion-reduce:hidden"
+          />
         </section>
 
         {/* Como funciona: celular guiado pela rolagem */}
