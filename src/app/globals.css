@@ -84,6 +84,7 @@
 html {
   /* A barra de salvar é fixa no rodapé: o campo em foco não fica escondido atrás dela. */
   scroll-padding-bottom: 5rem;
+  scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
 }
 
