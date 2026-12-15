@@ -1,0 +1,238 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { BarChart3 } from "lucide-react";
+import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
+import {
+  avgFirstResponseSec,
+  botResolutionRate,
+  conversationsBetween,
+  conversationsPerDay,
+  conversationsPerHour,
+  daysAgo,
+  heatmap,
+  topTags,
+} from "@/lib/stats";
+import { usePanel } from "@/lib/store";
+import { WEEKDAYS_SHORT, cn } from "@/lib/utils";
+
+const PERIODS = [
+  { days: 7, label: "7 dias" },
+  { days: 14, label: "14 dias" },
+  { days: 30, label: "30 dias" },
+];
+
+// Escala sequencial de um só tom (verde da marca), do mais claro ao mais escuro.
+const SEQ = ["#f1f5f9", "#d1fae5", "#a7f3d0", "#6ee7b7", "#34d399", "#10b981", "#059669", "#047857"];
+const BAR = "#10b981";
+const BAR_PEAK = "#047857";
+const AXIS = { fontSize: 11, fill: "#64748b" };
+
+export default function ReportsPage() {
+  const conversations = usePanel((s) => s.conversations);
+  const appointments = usePanel((s) => s.appointments);
+  const [days, setDays] = useState(30);
+  const [showTable, setShowTable] = useState(false);
+
+  const data = useMemo(() => {
+    const now = new Date();
+    const from = daysAgo(days - 1, now);
+    const list = conversationsBetween(conversations, from, now);
+    const prev = conversationsBetween(conversations, daysAgo(days * 2 - 1, now), new Date(from.getTime() - 1));
+    const botAppts = appointments.filter((a) => a.source === "bot" && new Date(a.start) >= from && new Date(a.start) <= now && a.status !== "cancelado").length;
+    const perHour = conversationsPerHour(list);
+    const peak = perHour.reduce((a, b) => (b.conversas > a.conversas ? b : a), perHour[0]);
+    return {
+      list,
+      prevCount: prev.length,
+      botAppts,
+      perDay: conversationsPerDay(list, days, now),
+      perHour,
+      peak,
+      grid: heatmap(list),
+      tags: topTags(list),
+      resolution: botResolutionRate(list),
+      handoffs: list.filter((c) => c.status === "humano" || c.messages.some((m) => m.from === "atendente")).length,
+      firstResponse: avgFirstResponseSec(list),
+    };
+  }, [conversations, appointments, days]);
+
+  const delta = data.prevCount ? Math.round(((data.list.length - data.prevCount) / data.prevCount) * 100) : null;
+  const gridMax = Math.max(1, ...data.grid.flat());
+  const hoursShown = Array.from({ length: 16 }, (_, i) => i + 6); // 06h–21h
+  const peakHours = [...data.perHour].sort((a, b) => b.conversas - a.conversas).slice(0, 3).filter((h) => h.conversas > 0);
+
+  return (
+    <>
+      <PageHeader
+        title="Relatórios"
+        description="Quanto o bot atendeu, quanto agendou e quando seus clientes mais procuram você."
+        action={
+          <div className="flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm">
+            {PERIODS.map((p) => (
+              <button
+                key={p.days}
+                onClick={() => setDays(p.days)}
+                className={cn("rounded-md px-3 py-1.5 text-sm font-medium", days === p.days ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-50")}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        }
+      />
+
+      {data.list.length === 0 ? (
+        <Card>
+          <EmptyState icon={<BarChart3 className="h-5 w-5" />} title="Ainda sem dados" description="Assim que o bot começar a atender no WhatsApp, os números aparecem aqui." />
+        </Card>
+      ) : (
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <Stat label="Conversas" value={data.list.length} hint={delta === null ? "—" : `${delta >= 0 ? "+" : ""}${delta}% vs. período anterior`} />
+            <Stat label="Agendamentos pelo bot" value={data.botAppts} hint="sem cancelados" />
+            <Stat label="Resolvidas sem humano" value={`${data.resolution}%`} hint={`${data.handoffs} passaram para a equipe`} />
+            <Stat label="1ª resposta" value={data.firstResponse < 60 ? `${data.firstResponse}s` : `${Math.round(data.firstResponse / 60)} min`} hint="tempo médio" />
+            <Stat label="Horário de pico" value={data.peak?.hora ?? "—"} hint={`${data.peak?.conversas ?? 0} conversas nesse horário`} />
+          </div>
+
+          <Card>
+            <CardHeader
+              title="Conversas por dia"
+              action={
+                <button onClick={() => setShowTable((v) => !v)} className="text-sm font-medium text-brand-700 hover:underline">
+                  {showTable ? "Ver gráfico" : "Ver tabela"}
+                </button>
+              }
+            />
+            {showTable ? (
+              <div className="max-h-72 overflow-y-auto">
+                <table className="w-full text-sm">
+                  <thead className="sticky top-0 bg-slate-50 text-left text-xs uppercase text-slate-500">
+                    <tr><th className="px-5 py-2 font-medium">Dia</th><th className="px-5 py-2 text-right font-medium">Conversas</th><th className="px-5 py-2 text-right font-medium">Pedidos de agendamento</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {[...data.perDay].reverse().map((d) => (
+                      <tr key={d.date}><td className="px-5 py-2 text-slate-700">{d.label}</td><td className="px-5 py-2 text-right tabular-nums">{d.conversas}</td><td className="px-5 py-2 text-right tabular-nums">{d.agendamentos}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="h-64 p-4">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={data.perDay} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
+                    <CartesianGrid vertical={false} stroke="#e2e8f0" />
+                    <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={{ stroke: "#cbd5e1" }} interval="preserveStartEnd" minTickGap={16} />
+                    <YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} />
+                    <Tooltip cursor={{ fill: "#f1f5f9" }} content={<ChartTip unit="conversas" />} />
+                    <Bar dataKey="conversas" fill={BAR} radius={[4, 4, 0, 0]} maxBarSize={22} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </Card>
+
+          <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+            <Card>
+              <CardHeader
+                title="Horários de pico"
+                description={peakHours.length ? `Mais movimento às ${peakHours.map((h) => h.hora).join(", ")}. Bom momento para ter alguém disponível.` : undefined}
+              />
+              <div className="h-60 p-4">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={data.perHour.slice(6, 22)} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
+                    <CartesianGrid vertical={false} stroke="#e2e8f0" />
+                    <XAxis dataKey="hora" tick={AXIS} tickLine={false} axisLine={{ stroke: "#cbd5e1" }} />
+                    <YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} />
+                    <Tooltip cursor={{ fill: "#f1f5f9" }} content={<ChartTip unit="conversas" />} />
+                    <Bar dataKey="conversas" radius={[4, 4, 0, 0]} maxBarSize={22}>
+                      {data.perHour.slice(6, 22).map((h) => (
+                        <Cell key={h.hora} fill={h.hora === data.peak?.hora ? BAR_PEAK : BAR} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </Card>
+
+            <Card>
+              <CardHeader title="Assuntos mais procurados" />
+              <ul className="space-y-3 p-5">
+                {data.tags.map((t) => (
+                  <li key={t.tag}>
+                    <div className="mb-1 flex justify-between text-sm">
+                      <span className="capitalize text-slate-700">{t.tag}</span>
+                      <span className="tabular-nums text-slate-500">{t.n}</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-slate-100">
+                      <div className="h-2 rounded-full bg-brand-500" style={{ width: `${(t.n / data.tags[0].n) * 100}%` }} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </div>
+
+          <Card>
+            <CardHeader title="Mapa de calor da semana" description="Quando as conversas começam, por dia da semana e hora. Quanto mais escuro, mais movimento." />
+            <div className="overflow-x-auto p-5">
+              <div className="inline-grid min-w-full gap-[2px]" style={{ gridTemplateColumns: `40px repeat(${hoursShown.length}, minmax(28px, 1fr))` }}>
+                <div />
+                {hoursShown.map((h) => <div key={h} className="pb-1 text-center text-[11px] text-slate-400">{h}h</div>)}
+                {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                  <Row key={d} day={d} values={hoursShown.map((h) => data.grid[d][h])} hours={hoursShown} max={gridMax} />
+                ))}
+              </div>
+              <div className="mt-4 flex items-center gap-2 text-xs text-slate-500">
+                menos
+                {SEQ.map((c) => <span key={c} className="h-3 w-5 rounded-sm" style={{ background: c }} />)}
+                mais
+              </div>
+            </div>
+          </Card>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Row({ day, values, hours, max }: { day: number; values: number[]; hours: number[]; max: number }) {
+  return (
+    <>
+      <div className="flex items-center text-xs text-slate-500">{WEEKDAYS_SHORT[day]}</div>
+      {values.map((v, i) => {
+        const level = v === 0 ? 0 : Math.min(SEQ.length - 1, 1 + Math.floor((v / max) * (SEQ.length - 2)));
+        const label = `${WEEKDAYS_SHORT[day]} ${hours[i]}h: ${v} conversa${v === 1 ? "" : "s"}`;
+        return (
+          <div key={i} className="group relative h-7 rounded-sm" style={{ background: SEQ[level] }} aria-label={label}>
+            <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-1 text-xs text-white group-hover:block">
+              {label}
+            </span>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint: string }) {
+  return (
+    <Card className="p-4">
+      <p className="text-sm text-slate-500">{label}</p>
+      <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
+      <p className="mt-0.5 text-xs text-slate-500">{hint}</p>
+    </Card>
+  );
+}
+
+function ChartTip({ active, payload, label, unit }: { active?: boolean; payload?: { value: number }[]; label?: string; unit: string }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-md border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
+      <p className="text-slate-500">{label}</p>
+      <p className="font-semibold text-slate-900">{payload[0].value} {unit}</p>
+    </div>
+  );
+}
