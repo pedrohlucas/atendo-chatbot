@@ -52,7 +52,7 @@ interface PanelState {
   appointments: Appointment[];
   integrations: Integrations;
 
-  signUp: (data: { name: string; email: string; businessName: string }) => void;
+  signUp: (data: { name: string; email: string; businessName: string; knowledge?: KnowledgeBase }) => void;
   signIn: (email: string) => boolean;
   signInDemo: () => void;
   signOut: () => void;
@@ -86,11 +86,12 @@ export const usePanel = create<PanelState>()(
       appointments: [],
       integrations: NO_INTEGRATIONS,
 
-      signUp: ({ name, email, businessName }) =>
+      signUp: ({ name, email, businessName, knowledge }) =>
         set({
           session: { email },
           account: { name, email, plan: "essencial" },
-          knowledge: { ...emptyKnowledgeBase(), businessName },
+          // Quem veio do mini-formulário da landing já chega com a base preenchida.
+          knowledge: knowledge ? { ...knowledge, businessName, updatedAt: now() } : { ...emptyKnowledgeBase(), businessName },
           persona: EMPTY_PERSONA,
           conversations: [],
           appointments: [],
