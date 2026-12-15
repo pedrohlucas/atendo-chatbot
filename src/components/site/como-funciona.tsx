@@ -63,19 +63,18 @@ export function ComoFunciona() {
         const Y0 = d ? 0 : 16;
         const Y1 = d ? 0 : -6;
         const S0 = d ? 1 : 0.7;
+        const YC = d ? 5 : 2;
 
         const pin = scope.querySelector<HTMLElement>(".cf-pin");
         const phone = scope.querySelector<HTMLElement>(".cf-phone");
+        const screen = scope.querySelector<HTMLElement>(".cf-screen");
         const spot = document.getElementById("hero-celular");
-        if (!pin || !phone) return;
+        if (!pin || !phone || !screen) return;
 
-        // A primeira mensagem do cliente já está na tela desde o topo.
-        gsap.set(".cf-msg:not(.cf-m1)", { opacity: 0, y: 12, scale: 0.96 });
-
-        // Onde o celular fica no topo da página, em relação ao lugar dele aqui.
-        // Mede o espaço reservado no topo e o centro natural do celular (o
-        // centro desta seção antes de ela grudar), ambos sem transform.
-        const start = () => {
+        // Onde o celular fica no topo da página, em relação ao lugar dele aqui:
+        // o espaço reservado no topo contra o centro desta seção antes de ela
+        // grudar. Nenhum dos dois tem transform, então a medida é estável.
+        const origem = () => {
           if (!spot) return { x: (innerWidth * X) / 100, y: (innerHeight * Y0) / 100, scale: S0 };
           const a = spot.getBoundingClientRect();
           const sec = scope.getBoundingClientRect();
@@ -86,93 +85,136 @@ export function ComoFunciona() {
           };
         };
 
-        // Enquanto o celular desce do topo, ele precisa aparecer fora desta
-        // seção; depois que ela gruda, volta a cortar o que passar da tela.
+        // Escala que faz a tela do celular cobrir a área visível
+        // (offsetWidth ignora transforms, então mede o tamanho original).
+        const zoom = () => Math.max(pin.clientWidth / screen.offsetWidth, pin.clientHeight / screen.offsetHeight) * 1.25;
+
+        // Enquanto o celular está no topo da página ele aparece fora desta
+        // seção; depois, a seção volta a cortar o que passar da tela.
         const solta = (on: boolean) => {
           pin.style.overflowX = on ? "clip" : "";
           pin.style.overflowY = on ? "visible" : "";
         };
 
-        // 0) do topo da página até aqui: o celular desce e o texto aparece
-        gsap
-          .timeline({
-            defaults: { ease: "power1.inOut" },
-            scrollTrigger: {
-              start: 0,
-              endTrigger: scope,
-              end: "top 64px",
-              scrub: 1,
-              invalidateOnRefresh: true,
-              onRefresh: (self) => solta(self.progress < 1),
-              onUpdate: (self) => solta(self.progress < 1),
-            },
-          })
-          .fromTo(
-            phone,
-            { x: () => start().x, y: () => start().y, scale: () => start().scale, rotateY: 0 },
-            { x: `${X}vw`, y: `${Y0}vh`, scale: S0, rotateY: -R, duration: 1 },
-          )
-          .fromTo(".cf-hero > div", { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.3 }, 0.7);
-        const show = { opacity: 1, y: 0, scale: 1, duration: 0.3, ease: "back.out(1.6)" };
+        // UMA timeline para tudo, com todos os pontos de partida explícitos.
+        // Assim nenhuma parte desfaz a outra, em qualquer velocidade ou sentido.
+        // Unidade 0 a 1: descida do topo. De 1 a 8: a animação da seção.
+        const INTRO = 1;
+        const at = (t: number) => INTRO + t;
+        const hidden = { opacity: 0, y: 12, scale: 0.96 };
+        const shown = { opacity: 1, y: 0, scale: 1, duration: 0.3, ease: "back.out(1.6)" };
+        const centro = { x: 0, y: `${YC}vh`, rotateY: 0, scale: 0.78 };
 
-        // Escala que faz a tela do celular cobrir a área visível
-        // (offsetWidth ignora transforms, então mede o tamanho original).
-        const zoom = () => {
-          const s = scope.querySelector<HTMLElement>(".cf-screen");
-          if (!s) return 6;
-          return Math.max(pin.clientWidth / s.offsetWidth, pin.clientHeight / s.offsetHeight) * 1.25;
-        };
+        gsap.set(".cf-msg:not(.cf-m1)", hidden);
+        gsap.set(".cf-side, .cf-feats-title, .cf-feat, .cf-next", { autoAlpha: 0 });
 
         const tl = gsap.timeline({
-          defaults: { ease: "power2.inOut" },
-          scrollTrigger: {
-            trigger: scope,
-            start: "top 64px", // o cabeçalho fixo tem 64px
-            end: "bottom bottom",
-            scrub: 1,
-            invalidateOnRefresh: true,
-          },
+          paused: true,
+          defaults: { ease: "power2.inOut", immediateRender: false },
+          onUpdate: () => solta(tl.time() < INTRO),
         });
 
-        // 1) direita -> esquerda, primeiras mensagens
-        // Os pontos de partida são explícitos: o trecho 0 também mexe nestes elementos.
-        const fixo = { immediateRender: false };
-        tl.fromTo(".cf-hero > div", { autoAlpha: 1, y: 0 }, { autoAlpha: 0, y: -40, duration: 0.8, ...fixo }, 0.3)
-          .fromTo(
-            phone,
-            { x: `${X}vw`, y: `${Y0}vh`, rotateY: -R, scale: S0 },
-            { x: `${-X}vw`, y: `${Y1}vh`, rotateY: R, duration: 1.3, ...fixo },
-            0.3,
-          )
-          .to(".cf-m2", show, 1.1)
-          .fromTo(".cf-side", { autoAlpha: 0, x: 40 }, { autoAlpha: 1, x: 0, duration: 0.8 }, 0.9)
+        // 0) o celular desce do topo da página e o texto da seção aparece
+        tl.fromTo(
+          phone,
+          { x: () => origem().x, y: () => origem().y, scale: () => origem().scale, rotateY: 0 },
+          { x: `${X}vw`, y: `${Y0}vh`, scale: S0, rotateY: -R, duration: INTRO, ease: "power1.inOut", immediateRender: true },
+          0,
+        )
+          .fromTo(".cf-hero > div", { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.3, immediateRender: true }, 0.7)
+          // 1) direita -> esquerda, primeiras mensagens
+          .fromTo(".cf-hero > div", { autoAlpha: 1, y: 0 }, { autoAlpha: 0, y: -40, duration: 0.8 }, at(0.3))
+          .fromTo(phone, { x: `${X}vw`, y: `${Y0}vh`, rotateY: -R, scale: S0 }, { x: `${-X}vw`, y: `${Y1}vh`, rotateY: R, scale: S0, duration: 1.3 }, at(0.3))
+          .fromTo(".cf-m2", hidden, shown, at(1.1))
+          .fromTo(".cf-side", { autoAlpha: 0, x: 40, y: 0 }, { autoAlpha: 1, x: 0, duration: 0.8 }, at(0.9))
           // 2) centro e menor, recursos nas laterais, resto da conversa
-          .to(".cf-side", { autoAlpha: 0, y: -30, duration: 0.6 }, 2.4)
-          .to(".cf-phone", { x: 0, y: d ? "5vh" : "2vh", rotateY: 0, scale: 0.78, duration: 1.2 }, 2.4)
-          .to(".cf-m3", show, 2.8)
-          .fromTo(".cf-feats-title", { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.1 }, 3)
-          .fromTo(".cf-feat", { autoAlpha: 0, x: (i: number) => (i < 2 ? -24 : 24) }, { autoAlpha: 1, x: 0, duration: 0.5, stagger: 0.15 }, 3.2)
-          .fromTo(".cf-line", { scaleX: 0 }, { scaleX: 1, duration: 0.4, stagger: 0.15 }, 3.3)
-          .to(".cf-typing", show, 3.3)
-          .to(".cf-typing", { opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0, duration: 0.15 }, 3.7)
-          .to(".cf-m4", show, 3.8)
+          .fromTo(".cf-side", { autoAlpha: 1, x: 0, y: 0 }, { autoAlpha: 0, y: -30, duration: 0.6 }, at(2.4))
+          .fromTo(phone, { x: `${-X}vw`, y: `${Y1}vh`, rotateY: R, scale: S0 }, { ...centro, duration: 1.2 }, at(2.4))
+          .fromTo(".cf-m3", hidden, shown, at(2.8))
+          .fromTo(".cf-feats-title", { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.1 }, at(3))
+          .fromTo(".cf-feat", { autoAlpha: 0, x: (i: number) => (i < 2 ? -24 : 24) }, { autoAlpha: 1, x: 0, duration: 0.5, stagger: 0.15 }, at(3.2))
+          .fromTo(".cf-line", { scaleX: 0 }, { scaleX: 1, duration: 0.4, stagger: 0.15 }, at(3.3))
+          // "digitando" e a última resposta ocupam o mesmo lugar: nada pula
+          .fromTo(".cf-typing", hidden, shown, at(3.3))
+          .fromTo(".cf-typing", { opacity: 1 }, { opacity: 0, duration: 0.15 }, at(3.75))
+          .fromTo(".cf-m4", hidden, shown, at(3.8))
           // 3) zoom na tela, que vira a seção seguinte
-          .to(".cf-feats-title, .cf-feat", { autoAlpha: 0, duration: 0.5 }, 4.8)
-          .to(".cf-phone", { scale: zoom, y: "8vh", duration: 1.4, ease: "power2.in" }, 4.8)
-          .to(".cf-screen", { borderRadius: 0, duration: 1 }, 5)
-          .to(".cf-head, .cf-msgs, .cf-input", { opacity: 0, duration: 0.5 }, 4.9)
-          .to(".cf-frame, .cf-notch", { opacity: 0, duration: 0.6 }, 5.4)
-          .fromTo(".cf-next", { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.6 }, 5.7)
+          .fromTo(".cf-feats-title, .cf-feat", { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.5 }, at(4.8))
+          .fromTo(phone, centro, { x: 0, y: "8vh", rotateY: 0, scale: zoom, duration: 1.4, ease: "power2.in" }, at(4.8))
+          .fromTo(".cf-head, .cf-msgs, .cf-input", { opacity: 1 }, { opacity: 0, duration: 0.5 }, at(4.9))
+          .fromTo(screen, { borderRadius: 35 }, { borderRadius: 0, duration: 1 }, at(5))
+          .fromTo(".cf-frame, .cf-notch", { opacity: 1 }, { opacity: 0, duration: 0.6 }, at(5.4))
+          .fromTo(".cf-next", { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.6 }, at(5.7))
           .to({}, { duration: 0.8 }); // pausa final
+
+        // Um controle só liga a rolagem à timeline: do topo da página até
+        // esta seção grudar vale a descida; dali até o fim, a animação.
+        let gruda = 0;
+        let suave: gsap.core.Tween | null = null;
+        const alvo = (self: ScrollTrigger) => {
+          const y = self.scroll();
+          const t =
+            y <= gruda
+              ? (y / Math.max(gruda, 1)) * INTRO
+              : INTRO + ((y - gruda) / Math.max(self.end - gruda, 1)) * (tl.duration() - INTRO);
+          return gsap.utils.clamp(0, tl.duration(), t);
+        };
+        const segue = (self: ScrollTrigger) => {
+          const t = alvo(self);
+          // Pulo grande (link do menu, recarregar no meio): vai direto, sem "timelapse".
+          if (Math.abs(t - tl.time()) > 1.5) {
+            suave?.kill();
+            tl.time(t);
+            return;
+          }
+          suave = gsap.to(tl, { time: t, duration: 0.6, ease: "power3.out", overwrite: true });
+        };
+
+        ScrollTrigger.create({
+          start: 0,
+          endTrigger: scope,
+          end: "bottom bottom",
+          onUpdate: segue,
+          onRefresh: (self) => {
+            gruda = scope.getBoundingClientRect().top + window.scrollY - 64; // cabeçalho fixo de 64px
+            // Medidas mudaram (largura, fontes): recalcula origem e zoom no ponto atual.
+            suave?.kill();
+            const t = alvo(self);
+            tl.invalidate().time(0).time(t);
+            solta(t < INTRO);
+          },
+        });
       },
       scope,
     );
+
+    // Links da página (menu, botões) que atravessam esta seção pulam direto,
+    // sem a rolagem suave passar pela animação inteira em alta velocidade.
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.('a[href^="#"]');
+      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      const hash = a.getAttribute("href") ?? "";
+      const target = hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+      if (!target) return;
+      const margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+      const to = target.getBoundingClientRect().top + window.scrollY - margin;
+      const from = window.scrollY;
+      const top = scope.offsetTop;
+      const bottom = top + scope.offsetHeight;
+      const cruza = Math.min(from, to) < bottom && Math.max(from, to) > top + window.innerHeight;
+      if (!cruza) return;
+      e.preventDefault();
+      window.scrollTo({ top: to, behavior: "instant" });
+      history.pushState(null, "", hash);
+    };
+    document.addEventListener("click", onClick);
 
     // Fontes mudam a altura da página: recalcula as posições depois que chegam.
     const refresh = () => ScrollTrigger.refresh();
     document.fonts?.ready.then(refresh);
     window.addEventListener("load", refresh);
     return () => {
+      document.removeEventListener("click", onClick);
       window.removeEventListener("load", refresh);
       mm.revert();
     };
@@ -269,12 +311,15 @@ export function ComoFunciona() {
                   {CHAT.slice(0, 3).map((m) => (
                     <Bubble key={m.id} id={m.id} from={m.from} text={m.text} />
                   ))}
-                  <div className="cf-msg cf-typing flex gap-1 self-start rounded-lg bg-chat-entrada px-3.5 py-3 opacity-0 shadow-sm motion-reduce:hidden">
+                  {/* "digitando" e a última resposta no mesmo lugar */}
+                  <div className="grid">
+                  <div className="cf-msg cf-typing col-start-1 row-start-1 flex gap-1 self-start justify-self-start rounded-lg bg-chat-entrada px-3.5 py-3 opacity-0 shadow-sm motion-reduce:hidden">
                     {[0, 150, 300].map((delay) => (
                       <span key={delay} className="size-[7px] animate-pulse rounded-full bg-grafite-2" style={{ animationDelay: `${delay}ms` }} />
                     ))}
                   </div>
-                  <Bubble id={CHAT[3].id} from={CHAT[3].from} text={CHAT[3].text} />
+                  <Bubble id={CHAT[3].id} from={CHAT[3].from} text={CHAT[3].text} className="col-start-1 row-start-1 justify-self-start" />
+                  </div>
                 </div>
                 <div className="cf-input mx-2.5 mb-3.5 flex items-center gap-2 rounded-full bg-chat-entrada py-1.5 pl-3.5 pr-1.5 text-[0.75rem] text-grafite-2">
                   <span className="flex-1">Digite uma mensagem…</span>
@@ -314,12 +359,13 @@ export function ComoFunciona() {
   );
 }
 
-function Bubble({ id, from, text }: { id: string; from: "cliente" | "assistente"; text: string }) {
+function Bubble({ id, from, text, className }: { id: string; from: "cliente" | "assistente"; text: string; className?: string }) {
   return (
     <p
       className={cn(
         `cf-msg cf-${id} max-w-[80%] rounded-lg px-3 py-2 text-[0.8125rem] leading-snug max-[759px]:max-w-[88%] max-[759px]:px-2.5 max-[759px]:py-1.5 max-[759px]:text-[0.6875rem] text-grafite shadow-sm motion-reduce:opacity-100`,
         id !== "m1" && "opacity-0",
+        className,
         from === "cliente" ? "self-end rounded-br-sm bg-chat-saida" : "self-start rounded-bl-sm bg-chat-entrada",
       )}
     >
