@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Next } from "next/font/google";
 import { BRAND } from "@/lib/brand";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -15,6 +15,14 @@ const atkinson = Atkinson_Hyperlegible_Next({
 export const metadata: Metadata = {
   title: `${BRAND.name} — ${BRAND.tagline}`,
   description: BRAND.description,
+};
+
+// Cor da barra do navegador no celular acompanha o fundo de cada tema.
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f8fb" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f141d" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

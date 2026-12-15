@@ -14,7 +14,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <div className="relative flex flex-col justify-center bg-folha px-6 py-12 sm:px-12">
         <ThemeToggle className="absolute right-4 top-4" />
         <div className="mx-auto w-full max-w-sm">
-          <p className="mb-10 text-xl font-extrabold tracking-[-0.02em] text-brand-700">{BRAND.name}</p>
+          <p translate="no" className="mb-10 text-xl font-extrabold tracking-[-0.02em] text-brand-700">{BRAND.name}</p>
           {children}
         </div>
       </div>

@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { Menu, X } from "lucide-react";
+import { Menu } from "lucide-react";
+import { Dialog } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Sidebar } from "@/components/painel/sidebar";
@@ -26,21 +27,26 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
         <Sidebar />
       </aside>
 
+      <a
+        href="#conteudo"
+        className="sr-only z-50 rounded-md bg-brand-600 px-4 py-2 font-bold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Pular para o conteúdo
+      </a>
+
       {mobileOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-64 shadow-xl">
-            <Sidebar onNavigate={() => setMobileOpen(false)} />
-          </aside>
-        </div>
+        <Dialog onClose={() => setMobileOpen(false)} labelledBy="menu-titulo" placement="left" className="h-full w-64 overflow-y-auto shadow-xl lg:hidden">
+          <h2 id="menu-titulo" className="sr-only">Menu do painel</h2>
+          <Sidebar onNavigate={() => setMobileOpen(false)} />
+        </Dialog>
       )}
 
       <div className="lg:pl-64">
         <header className="sticky top-0 z-30 flex h-14 items-center border-b border-pauta bg-folha px-4 lg:hidden">
-          <button onClick={() => setMobileOpen((v) => !v)} className="rounded-md p-2 text-slate-600 hover:bg-slate-100" aria-label="Abrir menu">
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          <button onClick={() => setMobileOpen(true)} className="rounded-md p-2 text-slate-600 hover:bg-slate-100" aria-label="Abrir menu" aria-expanded={mobileOpen}>
+            <Menu className="h-5 w-5" />
           </button>
-          <span className="ml-2 flex-1 font-extrabold text-brand-700">{BRAND.name}</span>
+          <span translate="no" className="ml-2 flex-1 font-extrabold text-brand-700">{BRAND.name}</span>
           <ThemeToggle />
         </header>
         {/*
@@ -51,7 +57,7 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
           redirecionamento para o login.
         */}
         <Suspense fallback={<Loading />}>
-          <main key={ready ? "ready" : "boot"} hidden={!ready} className="mx-auto max-w-6xl px-4 py-8 sm:px-8">
+          <main id="conteudo" tabIndex={-1} key={ready ? "ready" : "boot"} hidden={!ready} className="mx-auto max-w-6xl px-4 py-8 outline-none sm:px-8">
             {children}
           </main>
           {!ready && <Loading />}

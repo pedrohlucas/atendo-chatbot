@@ -1,4 +1,6 @@
-import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+"use client";
+
+import { forwardRef, useEffect, useId, useRef, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
@@ -37,7 +39,7 @@ export function CardHeader({ title, description, action }: { title: ReactNode; d
   return (
     <div className="flex items-start justify-between gap-4 border-b border-pauta px-5 py-4">
       <div>
-        <h2 className="text-[1.0625rem] font-bold text-grafite">{title}</h2>
+        <h2 className="text-balance text-[1.0625rem] font-bold text-grafite">{title}</h2>
         {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
       </div>
       {action}
@@ -46,7 +48,7 @@ export function CardHeader({ title, description, action }: { title: ReactNode; d
 }
 
 const fieldBase =
-  "w-full rounded-md border border-pauta bg-folha px-3 text-[0.9375rem] text-grafite placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100";
+  "w-full rounded-md border border-pauta bg-folha px-3 text-[0.9375rem] text-grafite placeholder:text-slate-400 focus-visible:border-brand-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props },
@@ -112,7 +114,7 @@ export function PageHeader({ title, description, action }: { title: string; desc
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.015em] text-grafite">{title}</h1>
+        <h1 className="text-balance text-[1.75rem] font-extrabold leading-tight tracking-[-0.015em] text-grafite">{title}</h1>
         {description && <p className="mt-1.5 max-w-[60ch] text-[0.9375rem] text-grafite-2">{description}</p>}
       </div>
       {action}
@@ -135,7 +137,7 @@ export function SaveBar({ dirty, onSave, onReset, savedAt }: { dirty: boolean; o
   return (
     <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-pauta bg-folha/95 px-4 py-3 sm:-mx-8 sm:px-8">
       <div className="flex items-center justify-between gap-4">
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-500" aria-live="polite">
           {dirty
             ? "Você tem alterações não salvas."
             : savedAt
@@ -144,7 +146,7 @@ export function SaveBar({ dirty, onSave, onReset, savedAt }: { dirty: boolean; o
         </p>
         <div className="flex gap-2">
           <Button variant="ghost" onClick={onReset} disabled={!dirty}>Descartar</Button>
-          <Button onClick={onSave} disabled={!dirty}>Salvar alterações</Button>
+          <Button onClick={onSave}>Salvar alterações</Button>
         </div>
       </div>
     </div>
@@ -163,4 +165,103 @@ export function Avatar({ name, className }: { name: string; className?: string }
 /** Traço de marca-texto. Use só no que espera uma ação da pessoa. */
 export function Marca({ children }: { children: ReactNode }) {
   return <mark className="marca-texto bg-transparent text-inherit">{children}</mark>;
+}
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Janela modal acessível: foco vai para dentro e fica preso nela, Esc fecha,
+ * a página de trás não rola e o foco volta para onde estava ao fechar.
+ */
+export function Dialog({
+  onClose,
+  labelledBy,
+  children,
+  className,
+  placement = "center",
+}: {
+  onClose: () => void;
+  labelledBy: string;
+  children: ReactNode;
+  className?: string;
+  placement?: "center" | "left";
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const panel = ref.current;
+    const items = () => [...(panel?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
+    (panel?.querySelector<HTMLElement>("[data-autofocus]") ?? items()[0] ?? panel)?.focus();
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeRef.current();
+      } else if (e.key === "Tab") {
+        const list = items();
+        if (!list.length) return;
+        const first = list[0];
+        const last = list[list.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+      previous?.focus();
+    };
+  }, []);
+
+  return (
+    <div className={cn("fixed inset-0 z-50 flex overscroll-contain", placement === "center" ? "items-center justify-center p-4" : "")}>
+      {/* Clicar fora fecha; pelo teclado, Esc faz o mesmo. */}
+      <div className="absolute inset-0 bg-black/50" aria-hidden onClick={onClose} />
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={labelledBy} tabIndex={-1} className={cn("relative overscroll-contain", className)}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Confirmação para ações que não dá para desfazer. */
+export function ConfirmDialog({
+  title,
+  description,
+  confirmLabel,
+  onConfirm,
+  onCancel,
+}: {
+  title: string;
+  description: ReactNode;
+  confirmLabel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const id = useId();
+  return (
+    <Dialog onClose={onCancel} labelledBy={id} className="w-full max-w-md">
+      <Card className="p-5">
+        <h2 id={id} className="text-balance text-lg font-extrabold">{title}</h2>
+        <div className="mt-2 text-[0.9375rem] text-grafite-2">{description}</div>
+        <div className="mt-6 flex justify-end gap-2">
+          <Button variant="ghost" onClick={onCancel} data-autofocus>Cancelar</Button>
+          <Button variant="danger" onClick={onConfirm}>{confirmLabel}</Button>
+        </div>
+      </Card>
+    </Dialog>
+  );
 }

@@ -81,7 +81,14 @@
   --color-chat-saida: #005c4b;
 }
 
+html {
+  /* A barra de salvar é fixa no rodapé: o campo em foco não fica escondido atrás dela. */
+  scroll-padding-bottom: 5rem;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
+  touch-action: manipulation;
   background: var(--color-papel);
   color: var(--color-grafite);
   font-variant-numeric: tabular-nums;

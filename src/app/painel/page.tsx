@@ -54,12 +54,12 @@ export default function OverviewPage() {
         <p className="text-[0.9375rem] text-grafite-2">
           {now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}
         </p>
-        <h1 id="recado" className="mt-1 text-[1.75rem] font-extrabold tracking-[-0.015em]">
+        <h1 id="recado" className="mt-1 text-balance text-[1.75rem] font-extrabold tracking-[-0.015em]">
           {greeting(now.getHours())}, {firstName(account?.name ?? "")}.
         </h1>
 
         {live ? (
-          <p className="mt-4 max-w-[34ch] text-[1.75rem] leading-snug text-grafite sm:text-[2.125rem]">
+          <p className="mt-4 max-w-[34ch] text-pretty text-[1.75rem] leading-snug text-grafite sm:text-[2.125rem]">
             Hoje a {bot} atendeu <strong className="whitespace-nowrap font-extrabold text-brand-700">{plural(today.length, "pessoa", "pessoas")}</strong>
             {" "}e marcou <strong className="whitespace-nowrap font-extrabold text-brand-700">{plural(botBookedToday, "horário", "horários")}</strong>.{" "}
             {waiting.length > 0 ? (
@@ -71,7 +71,7 @@ export default function OverviewPage() {
             )}
           </p>
         ) : (
-          <p className="mt-4 max-w-[34ch] text-[1.75rem] leading-snug sm:text-[2.125rem]">
+          <p className="mt-4 max-w-[34ch] text-pretty text-[1.75rem] leading-snug sm:text-[2.125rem]">
             A {bot} ainda não está atendendo. Faltam {steps.filter((s) => !s.done).length} passos para ela começar.
           </p>
         )}

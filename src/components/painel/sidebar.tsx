@@ -59,7 +59,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="Painel" className="flex h-full flex-col bg-folha">
       <div className="px-5 pb-4 pt-5">
-        <p className="text-lg font-extrabold tracking-[-0.02em] text-brand-700">{BRAND.name}</p>
+        <p translate="no" className="text-lg font-extrabold tracking-[-0.02em] text-brand-700">{BRAND.name}</p>
         <Link
           href="/painel/bot"
           onClick={onNavigate}
