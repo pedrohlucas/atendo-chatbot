@@ -21,7 +21,7 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen">
-      <aside className={`fixed inset-y-0 left-0 hidden w-64 border-r border-slate-200 ${ready ? "lg:block" : ""}`}>
+      <aside className={`fixed inset-y-0 left-0 hidden w-64 border-r border-pauta ${ready ? "lg:block" : ""}`}>
         <Sidebar />
       </aside>
 
@@ -35,11 +35,11 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
       )}
 
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-30 flex h-14 items-center border-b border-slate-200 bg-white px-4 lg:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center border-b border-pauta bg-white px-4 lg:hidden">
           <button onClick={() => setMobileOpen((v) => !v)} className="rounded-md p-2 text-slate-600 hover:bg-slate-100" aria-label="Abrir menu">
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
-          <span className="ml-2 font-semibold text-slate-900">{BRAND.name}</span>
+          <span className="ml-2 font-extrabold text-brand-700">{BRAND.name}</span>
         </header>
         {/*
           O layout sempre renderiza {children} (o Next.js precisa ver cada página

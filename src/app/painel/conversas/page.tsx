@@ -11,14 +11,14 @@ import { cn, formatRelative, formatTime } from "@/lib/utils";
 
 const FILTERS: { id: "todas" | ConversationStatus; label: string }[] = [
   { id: "todas", label: "Todas" },
-  { id: "humano", label: "Aguardando você" },
-  { id: "bot", label: "Com o bot" },
+  { id: "humano", label: "Esperam você" },
+  { id: "bot", label: "Com a assistente" },
   { id: "encerrada", label: "Encerradas" },
 ];
 
-const STATUS_BADGE: Record<ConversationStatus, { color: "green" | "amber" | "slate"; label: string }> = {
-  bot: { color: "green", label: "Bot atendendo" },
-  humano: { color: "amber", label: "Aguardando humano" },
+const STATUS_BADGE: Record<ConversationStatus, { color: "ink" | "amber" | "slate"; label: string }> = {
+  bot: { color: "ink", label: "Assistente atendendo" },
+  humano: { color: "amber", label: "Espera você" },
   encerrada: { color: "slate", label: "Encerrada" },
 };
 
@@ -35,7 +35,8 @@ function Inbox() {
   const params = useSearchParams();
   const selectedId = params.get("c");
   const conversations = usePanel((s) => s.conversations);
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("todas");
+  const initialFilter = FILTERS.find((f) => f.id === params.get("f"))?.id ?? "todas";
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>(initialFilter);
   const [q, setQ] = useState("");
 
   const list = useMemo(() => {
@@ -58,8 +59,8 @@ function Inbox() {
   return (
     <>
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Conversas</h1>
-        <p className="mt-1 text-sm text-slate-500">Tudo o que o bot respondeu, e para quem. Assuma uma conversa a qualquer momento.</p>
+        <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.015em]">Conversas</h1>
+        <p className="mt-1.5 text-[0.9375rem] text-grafite-2">Tudo o que a assistente respondeu, e para quem. Assuma uma conversa quando quiser.</p>
       </div>
 
       <Card className="grid h-[calc(100vh-11rem)] min-h-[520px] overflow-hidden md:grid-cols-[340px_1fr]">
@@ -79,7 +80,7 @@ function Inbox() {
                     onClick={() => setFilter(f.id)}
                     className={cn(
                       "whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium",
-                      filter === f.id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200",
+                      filter === f.id ? "bg-brand-600 text-white" : "bg-papel text-grafite hover:bg-brand-50",
                     )}
                   >
                     {f.label}
@@ -95,7 +96,7 @@ function Inbox() {
               <li key={c.id}>
                 <button
                   onClick={() => select(c.id)}
-                  className={cn("flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-slate-50", c.id === selectedId && "bg-brand-50/60")}
+                  className={cn("flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-slate-50", c.id === selectedId && "bg-brand-50")}
                 >
                   <Avatar name={c.contactName} />
                   <div className="min-w-0 flex-1">
@@ -107,7 +108,7 @@ function Inbox() {
                       <p className="flex-1 truncate text-sm text-slate-500">{c.messages[c.messages.length - 1]?.text}</p>
                       {c.unread > 0 && <span className="rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-white">{c.unread}</span>}
                     </div>
-                    {c.status === "humano" && <Badge color="amber" className="mt-1.5">Aguardando humano</Badge>}
+                    {c.status === "humano" && <p className="mt-1 text-xs font-bold"><span className="marca-texto">Espera você</span></p>}
                   </div>
                 </button>
               </li>
@@ -155,7 +156,7 @@ function Thread({ conversation: c, onBack }: { conversation: Conversation; onBac
         <Avatar name={c.contactName} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-slate-900">{c.contactName}</p>
-          <p className="text-xs text-slate-500">{c.phone} · WhatsApp</p>
+          <p className="text-xs text-grafite-2">WhatsApp {c.phone}</p>
         </div>
         <Badge color={badge.color} className="hidden sm:inline-flex">{badge.label}</Badge>
         {c.status === "bot" && (
@@ -165,7 +166,7 @@ function Thread({ conversation: c, onBack }: { conversation: Conversation; onBac
         )}
         {c.status === "humano" && (
           <Button size="sm" variant="secondary" onClick={() => setStatus(c.id, "bot")}>
-            <Bot className="h-4 w-4" /> Devolver ao bot
+            <Bot className="h-4 w-4" /> Devolver à assistente
           </Button>
         )}
         {c.status !== "encerrada" && (
@@ -219,7 +220,7 @@ function Thread({ conversation: c, onBack }: { conversation: Conversation; onBac
           }}
           className="border-t border-slate-200 p-3"
         >
-          {c.status === "bot" && <p className="mb-2 text-xs text-slate-500">Ao enviar uma mensagem, você assume a conversa e o bot para de responder este contato.</p>}
+          {c.status === "bot" && <p className="mb-2 text-xs text-slate-500">Ao enviar uma mensagem, você assume a conversa e a assistente para de responder este contato.</p>}
           <div className="flex gap-2">
             <Input placeholder="Responder como equipe…" value={text} onChange={(e) => setText(e.target.value)} />
             <Button type="submit" aria-label="Enviar" className="px-3"><Send className="h-4 w-4" /></Button>

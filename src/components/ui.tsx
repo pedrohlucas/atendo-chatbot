@@ -4,9 +4,9 @@ import { cn } from "@/lib/utils";
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-brand-600 text-white hover:bg-brand-700 shadow-sm",
-  secondary: "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 shadow-sm",
-  ghost: "text-slate-600 hover:bg-slate-100",
+  primary: "bg-brand-600 text-white hover:bg-brand-700",
+  secondary: "bg-white text-brand-700 border border-pauta hover:border-brand-200 hover:bg-brand-50",
+  ghost: "text-grafite-2 hover:bg-brand-50 hover:text-brand-700",
   danger: "bg-white text-red-600 border border-red-200 hover:bg-red-50",
 };
 
@@ -19,7 +19,7 @@ export function Button({
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:opacity-50 disabled:pointer-events-none",
+        "inline-flex items-center justify-center gap-2 rounded-md font-bold transition-colors disabled:opacity-45 disabled:pointer-events-none",
         size === "sm" ? "h-8 px-3 text-sm" : "h-10 px-4 text-sm",
         VARIANTS[variant],
         className,
@@ -30,14 +30,14 @@ export function Button({
 }
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-xl border border-slate-200 bg-white shadow-sm", className)} {...props} />;
+  return <div className={cn("rounded-[10px] border border-pauta bg-white", className)} {...props} />;
 }
 
 export function CardHeader({ title, description, action }: { title: ReactNode; description?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
+    <div className="flex items-start justify-between gap-4 border-b border-pauta px-5 py-4">
       <div>
-        <h2 className="font-semibold text-slate-900">{title}</h2>
+        <h2 className="text-[1.0625rem] font-bold text-grafite">{title}</h2>
         {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
       </div>
       {action}
@@ -46,7 +46,7 @@ export function CardHeader({ title, description, action }: { title: ReactNode; d
 }
 
 const fieldBase =
-  "w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100";
+  "w-full rounded-md border border-pauta bg-white px-3 text-[0.9375rem] text-grafite placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props },
@@ -66,7 +66,7 @@ export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectE
 export function Field({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) {
   return (
     <label className={cn("block space-y-1.5", className)}>
-      <span className="text-sm font-medium text-slate-700">{label}</span>
+      <span className="text-sm font-bold text-grafite">{label}</span>
       {children}
       {hint && <span className="block text-xs text-slate-500">{hint}</span>}
     </label>
@@ -92,8 +92,9 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
 }
 
 const BADGE: Record<string, string> = {
-  green: "bg-brand-50 text-brand-700 ring-brand-200",
-  amber: "bg-amber-50 text-amber-700 ring-amber-200",
+  green: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  ink: "bg-brand-50 text-brand-700 ring-brand-200",
+  amber: "bg-marca/40 text-grafite ring-amber-300",
   red: "bg-red-50 text-red-700 ring-red-200",
   slate: "bg-slate-100 text-slate-600 ring-slate-200",
   blue: "bg-sky-50 text-sky-700 ring-sky-200",
@@ -111,8 +112,8 @@ export function PageHeader({ title, description, action }: { title: string; desc
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
-        {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
+        <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.015em] text-grafite">{title}</h1>
+        {description && <p className="mt-1.5 max-w-[60ch] text-[0.9375rem] text-grafite-2">{description}</p>}
       </div>
       {action}
     </div>
@@ -132,7 +133,7 @@ export function EmptyState({ icon, title, description, action }: { icon: ReactNo
 
 export function SaveBar({ dirty, onSave, onReset, savedAt }: { dirty: boolean; onSave: () => void; onReset: () => void; savedAt: string | null }) {
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-slate-200 bg-white/90 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
+    <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-pauta bg-white/95 px-4 py-3 sm:-mx-8 sm:px-8">
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm text-slate-500">
           {dirty
@@ -153,8 +154,13 @@ export function SaveBar({ dirty, onSave, onReset, savedAt }: { dirty: boolean; o
 export function Avatar({ name, className }: { name: string; className?: string }) {
   const initials = name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   return (
-    <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600", className)}>
+    <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-700", className)}>
       {initials}
     </div>
   );
+}
+
+/** Traço de marca-texto. Use só no que espera uma ação da pessoa. */
+export function Marca({ children }: { children: ReactNode }) {
+  return <mark className="marca-texto bg-transparent text-inherit">{children}</mark>;
 }

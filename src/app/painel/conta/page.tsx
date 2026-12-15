@@ -9,8 +9,8 @@ import type { Account } from "@/lib/types";
 const EMPTY_ACCOUNT: Account = { name: "", email: "", plan: "essencial" };
 
 const PLANS = {
-  essencial: { label: "Essencial", desc: "1 número de WhatsApp · até 500 conversas/mês" },
-  profissional: { label: "Profissional", desc: "1 número de WhatsApp · conversas ilimitadas · Google Agenda" },
+  essencial: { label: "Essencial", desc: "1 número de WhatsApp, até 500 conversas por mês" },
+  profissional: { label: "Profissional", desc: "1 número de WhatsApp, conversas ilimitadas e Google Agenda" },
 };
 
 export default function AccountPage() {

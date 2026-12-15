@@ -15,7 +15,7 @@ export default function ConnectionsPage() {
 
   return (
     <>
-      <PageHeader title="Conexões" description="Onde o seu bot atende e onde ele marca os horários." />
+      <PageHeader title="Conexões" description="Onde a sua assistente atende e onde ela marca os horários." />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="flex flex-col">
@@ -26,7 +26,7 @@ export default function ConnectionsPage() {
                 <h2 className="font-semibold text-slate-900">WhatsApp</h2>
                 {integrations.whatsapp.connected ? <Badge color="green"><CheckCircle2 className="h-3 w-3" /> Conectado</Badge> : <Badge>Desconectado</Badge>}
               </div>
-              <p className="mt-1 text-sm text-slate-500">O número em que seus clientes conversam com o bot.</p>
+              <p className="mt-1 text-sm text-slate-500">O número em que seus clientes conversam com a assistente.</p>
             </div>
           </div>
           <div className="flex-1 border-t border-slate-100 p-5">
@@ -63,7 +63,7 @@ export default function ConnectionsPage() {
                 <h2 className="font-semibold text-slate-900">Google Agenda</h2>
                 {integrations.googleCalendar.connected ? <Badge color="green"><CheckCircle2 className="h-3 w-3" /> Conectado</Badge> : <Badge>Opcional</Badge>}
               </div>
-              <p className="mt-1 text-sm text-slate-500">O bot consulta seus horários livres e cria o evento quando o cliente agenda.</p>
+              <p className="mt-1 text-sm text-slate-500">A assistente consulta seus horários livres e cria o evento quando o cliente agenda.</p>
             </div>
           </div>
           <div className="flex-1 border-t border-slate-100 p-5">
@@ -74,7 +74,7 @@ export default function ConnectionsPage() {
               </div>
             ) : (
               <div className="flex items-center justify-between gap-4">
-                <p className="text-sm text-slate-500">Sem o Google Agenda, o bot usa a agenda interna do painel.</p>
+                <p className="text-sm text-slate-500">Sem o Google Agenda, a assistente usa a agenda interna do painel.</p>
                 <Button variant="secondary" onClick={() => setIntegration("googleCalendar", { connected: true, email: account?.email ?? "" })}>Simular conexão</Button>
               </div>
             )}

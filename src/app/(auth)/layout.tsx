@@ -1,29 +1,39 @@
-import { MessageCircle } from "lucide-react";
 import { BRAND } from "@/lib/brand";
+
+const EXAMPLE: { from: "cliente" | "assistente"; text: string; time: string }[] = [
+  { from: "cliente", text: "Boa noite! Vocês têm horário amanhã pra dermatologista?", time: "22:14" },
+  { from: "assistente", text: "Boa noite! Tenho amanhã às 9h40 ou às 15h. Qual fica melhor pra você?", time: "22:14" },
+  { from: "cliente", text: "15h", time: "22:15" },
+  { from: "assistente", text: "Pronto, marcado para amanhã às 15h com a Dra. Paula. Te mando um lembrete de manhã.", time: "22:15" },
+];
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="flex flex-col justify-center px-6 py-12 sm:px-12">
+    <div className="grid min-h-screen lg:grid-cols-[1fr_1.1fr]">
+      <div className="flex flex-col justify-center bg-white px-6 py-12 sm:px-12">
         <div className="mx-auto w-full max-w-sm">
-          <div className="mb-8 flex items-center gap-2 font-semibold text-slate-900">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white">
-              <MessageCircle className="h-4 w-4" />
-            </span>
-            {BRAND.name}
-          </div>
+          <p className="mb-10 text-xl font-extrabold tracking-[-0.02em] text-brand-700">{BRAND.name}</p>
           {children}
         </div>
       </div>
-      <div className="hidden flex-col justify-center bg-brand-900 px-12 text-brand-50 lg:flex">
-        <p className="max-w-md text-3xl font-semibold leading-tight text-white">
-          Seu negócio atendendo no WhatsApp 24 horas por dia — sem contratar mais ninguém.
+
+      <div className="hidden flex-col justify-center bg-brand-700 px-14 py-12 lg:flex">
+        <p className="max-w-[22ch] text-[2.125rem] font-extrabold leading-tight tracking-[-0.015em] text-white">
+          Enquanto a clínica dorme, a assistente marca a consulta.
         </p>
-        <ul className="mt-8 space-y-3 text-brand-100">
-          <li>✓ Responde preços, horários e dúvidas frequentes</li>
-          <li>✓ Agenda clientes direto na sua agenda</li>
-          <li>✓ Passa para você quando precisa de um humano</li>
-        </ul>
+        <div className="mt-10 max-w-md space-y-2 rounded-[10px] bg-[#efeae2] p-4" aria-label="Exemplo de conversa no WhatsApp">
+          {EXAMPLE.map((m, i) => (
+            <div key={i} className={m.from === "cliente" ? "flex justify-end" : "flex justify-start"}>
+              <p className={`max-w-[85%] rounded-lg px-3 py-2 text-[0.9375rem] text-grafite shadow-sm ${m.from === "cliente" ? "bg-[#d9fdd3]" : "bg-white"}`}>
+                {m.text}
+                <span className="ml-2 align-bottom text-[0.6875rem] text-grafite-2">{m.time}</span>
+              </p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-6 max-w-md text-brand-100">
+          Ela responde preços, horários e dúvidas com as informações que você passar, e chama você quando precisa de uma pessoa.
+        </p>
       </div>
     </div>
   );

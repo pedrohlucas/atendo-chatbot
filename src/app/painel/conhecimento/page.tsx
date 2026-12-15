@@ -20,8 +20,8 @@ export default function KnowledgePage() {
   return (
     <>
       <PageHeader
-        title="Base de conhecimento"
-        description="Tudo o que o bot sabe sobre o seu negócio. Quanto mais completo, menos ele precisa chamar você."
+        title="Sobre o seu negócio"
+        description="Tudo o que a assistente sabe para responder os clientes. Quanto mais completo, menos ela precisa chamar você."
         action={
           <div className="w-48">
             <div className="mb-1 flex justify-between text-xs text-slate-500">
@@ -29,7 +29,7 @@ export default function KnowledgePage() {
               <span className="font-medium text-slate-700">{pct}%</span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-slate-200">
-              <div className={cn("h-full rounded-full transition-all", pct >= 70 ? "bg-brand-500" : "bg-amber-400")} style={{ width: `${pct}%` }} />
+              <div className={cn("h-full rounded-full transition-all", pct >= 70 ? "bg-brand-600" : "bg-amber-400")} style={{ width: `${pct}%` }} />
             </div>
           </div>
         }
@@ -85,7 +85,7 @@ export default function KnowledgePage() {
         <Card>
           <CardHeader
             title="Serviços e preços"
-            description="O bot usa esta lista para responder preços e para saber quanto tempo reservar na agenda."
+            description="A assistente usa esta lista para responder preços e para saber quanto tempo reservar na agenda."
             action={
               <Button variant="secondary" size="sm" onClick={() => patch({ services: [...kb.services, { id: uid(), name: "", price: "", durationMin: 30, description: "" }] })}>
                 <Plus className="h-4 w-4" /> Adicionar
@@ -114,7 +114,7 @@ export default function KnowledgePage() {
 
         {/* Horários */}
         <Card>
-          <CardHeader title="Horário de funcionamento" description="Fora destes horários o bot avisa que a equipe responde no próximo expediente — e continua agendando." />
+          <CardHeader title="Horário de funcionamento" description="Fora destes horários a assistente avisa que a equipe responde no próximo expediente — e continua agendando." />
           <div className="divide-y divide-slate-100">
             {kb.hours.map((h, i) => {
               const upd = (p: Partial<typeof h>) => patch({ hours: kb.hours.map((x, j) => (j === i ? { ...x, ...p } : x)) });

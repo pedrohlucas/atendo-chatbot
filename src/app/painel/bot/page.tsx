@@ -25,7 +25,7 @@ export default function BotPage() {
 
   return (
     <>
-      <PageHeader title="Personalidade do bot" description="Como o seu assistente se apresenta, fala e até onde ele pode ir." />
+      <PageHeader title="Jeito de falar" description="Como a sua assistente se apresenta, em que tom conversa e até onde ela pode ir. Teste ao lado antes de salvar." />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="space-y-6">
@@ -44,7 +44,7 @@ export default function BotPage() {
                         key={c}
                         aria-label={`Cor ${c}`}
                         onClick={() => patch({ color: c })}
-                        className={cn("h-7 w-7 rounded-full ring-offset-2 transition", p.color === c && "ring-2 ring-slate-400")}
+                        className={cn("h-7 w-7 rounded-full ring-offset-2 transition", p.color === c && "ring-2 ring-grafite")}
                         style={{ background: c }}
                       />
                     ))}
@@ -103,11 +103,11 @@ export default function BotPage() {
           </Card>
 
           <Card>
-            <CardHeader title="Limites" description="O que o bot pode e não pode falar." />
+            <CardHeader title="Limites" description="O que a assistente pode e não pode falar." />
             <div className="grid gap-6 p-5 sm:grid-cols-2">
               <TagList label="Pode falar sobre" color="green" items={p.allowedTopics} onChange={(v) => patch({ allowedTopics: v })} placeholder="Ex.: Convênios" />
               <TagList label="Nunca deve falar sobre" color="red" items={p.forbiddenTopics} onChange={(v) => patch({ forbiddenTopics: v })} placeholder="Ex.: Diagnósticos" />
-              <Field label="Quando passar para um humano" className="sm:col-span-2" hint="O bot avisa o cliente e a conversa aparece em “Precisam de atenção”.">
+              <Field label="Quando passar para um humano" className="sm:col-span-2" hint="A assistente avisa o cliente e a conversa aparece em “Precisam de atenção”.">
                 <Textarea rows={2} value={p.handoffRule} onChange={(e) => patch({ handoffRule: e.target.value })} />
               </Field>
             </div>
@@ -194,7 +194,7 @@ function ChatPreview({ persona }: { persona: BotPersona }) {
         <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-lg">{persona.avatar}</div>
         <div className="flex-1">
           <p className="text-sm font-semibold">{persona.name || "Assistente"}</p>
-          <p className="text-xs opacity-80">Teste do bot · simulação</p>
+          <p className="text-xs opacity-80">Simulação para testar</p>
         </div>
         <button onClick={() => setMsgs([])} title="Recomeçar" className="rounded p-1 hover:bg-white/10">
           <RotateCcw className="h-4 w-4" />

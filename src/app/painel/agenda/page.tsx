@@ -10,8 +10,8 @@ import { WEEKDAYS_SHORT, cn, formatTime, sameDay } from "@/lib/utils";
 
 const HOUR_PX = 56;
 const STATUS_STYLE: Record<AppointmentStatus, string> = {
-  confirmado: "border-brand-500 bg-brand-50 text-brand-900",
-  pendente: "border-amber-400 bg-amber-50 text-amber-900",
+  confirmado: "border-brand-600 bg-brand-50 text-brand-900",
+  pendente: "border-amber-400 bg-marca/35 text-grafite",
   cancelado: "border-slate-300 bg-slate-50 text-slate-400 line-through",
 };
 
@@ -69,14 +69,14 @@ export default function AgendaPage() {
     <>
       <PageHeader
         title="Agenda"
-        description="Horários marcados pelo bot e pela equipe."
+        description="Horários marcados pela assistente e pela equipe."
         action={<Button onClick={() => newAt(new Date(), Math.max(new Date().getHours() + 1, firstHour + 1))}><Plus className="h-4 w-4" /> Novo agendamento</Button>}
       />
 
       {!google.connected && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[10px] border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-900">
           <CalendarDays className="h-4 w-4" />
-          <span className="flex-1">Conecte o Google Agenda para o bot consultar sua disponibilidade real e criar os eventos automaticamente.</span>
+          <span className="flex-1">Conecte o Google Agenda para a assistente consultar sua disponibilidade real e criar os eventos automaticamente.</span>
           <Link href="/painel/conexoes" className="font-medium underline">Conectar</Link>
         </div>
       )}
@@ -99,8 +99,8 @@ export default function AgendaPage() {
               const today = sameDay(d, new Date());
               return (
                 <div key={d.toISOString()} className="border-b border-l border-slate-200 py-2 text-center">
-                  <p className="text-xs uppercase text-slate-500">{WEEKDAYS_SHORT[d.getDay()]}</p>
-                  <p className={cn("mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold", today ? "bg-brand-600 text-white" : "text-slate-900")}>{d.getDate()}</p>
+                  <p className="text-xs text-grafite-2">{WEEKDAYS_SHORT[d.getDay()]}</p>
+                  <p className={cn("mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold", today ? "bg-brand-600 text-white" : "text-grafite")}>{d.getDate()}</p>
                 </div>
               );
             })}
@@ -139,14 +139,14 @@ export default function AgendaPage() {
                       <button
                         key={a.id}
                         onClick={() => setDraft(a)}
-                        className={cn("absolute inset-x-1 overflow-hidden rounded-md border-l-4 px-2 py-0.5 text-left text-xs shadow-sm", STATUS_STYLE[a.status])}
+                        className={cn("absolute inset-x-1 overflow-hidden rounded-md border-l-4 px-2 py-0.5 text-left text-xs", STATUS_STYLE[a.status])}
                         style={{ top, height }}
                       >
                         <p className="flex items-center gap-1 truncate font-medium">
                           {a.source === "bot" && <Bot className="h-3 w-3 shrink-0" />}
                           {a.clientName}
                         </p>
-                        {height > 30 && <p className="truncate opacity-75">{formatTime(a.start)} · {a.serviceName}</p>}
+                        {height > 30 && <p className="truncate opacity-75"><span className="font-bold">{formatTime(a.start)}</span> {a.serviceName}</p>}
                       </button>
                     );
                   })}
@@ -156,8 +156,8 @@ export default function AgendaPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-4 border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
-          <span className="flex items-center gap-1"><Bot className="h-3 w-3" /> marcado pelo bot</span>
-          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-brand-500" /> confirmado</span>
+          <span className="flex items-center gap-1"><Bot className="h-3 w-3" /> marcado pela assistente</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-brand-600" /> confirmado</span>
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-400" /> pendente</span>
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-slate-300" /> cancelado</span>
         </div>
@@ -196,7 +196,7 @@ function AppointmentDialog({ draft, onClose }: { draft: Draft; onClose: () => vo
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <h2 className="font-semibold">{a.id ? "Editar agendamento" : "Novo agendamento"}</h2>
           <div className="flex items-center gap-2">
-            {a.source === "bot" && <Badge color="green"><Bot className="h-3 w-3" /> marcado pelo bot</Badge>}
+            {a.source === "bot" && <Badge color="green"><Bot className="h-3 w-3" /> marcado pela assistente</Badge>}
             <button onClick={onClose} className="rounded p-1 text-slate-400 hover:bg-slate-100" aria-label="Fechar"><X className="h-4 w-4" /></button>
           </div>
         </div>

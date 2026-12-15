@@ -20,8 +20,8 @@ export default function SignUpPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Criar sua conta</h1>
-      <p className="mt-1 text-sm text-slate-500">Em poucos minutos seu assistente está pronto para atender.</p>
+      <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.015em]">Criar sua conta</h1>
+      <p className="mt-1.5 text-grafite-2">Em poucos minutos seu assistente está pronto para atender.</p>
 
       <form onSubmit={submit} className="mt-8 space-y-4">
         <Field label="Seu nome">

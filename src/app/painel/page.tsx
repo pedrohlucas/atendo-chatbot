@@ -1,147 +1,174 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BookOpen, Bot, CalendarCheck, CalendarDays, CheckCircle2, Circle, Clock, MessagesSquare, Plug, UserRound } from "lucide-react";
-import { Avatar, Badge, Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
+import { Check } from "lucide-react";
+import { Avatar, Marca } from "@/components/ui";
 import { knowledgeCompleteness } from "@/lib/knowledge-schema";
 import { lastAt } from "@/lib/mock-data";
-import { appointmentsOn, botResolutionRate, conversationsBetween, daysAgo, needsAttention } from "@/lib/stats";
+import { appointmentsOn, avgFirstResponseSec, botResolutionRate, conversationsBetween, daysAgo, needsAttention } from "@/lib/stats";
 import { usePanel } from "@/lib/store";
-import { cn, formatRelative, formatTime, sameDay } from "@/lib/utils";
+import { cn, formatRelative, formatTime } from "@/lib/utils";
+
+function greeting(h: number) {
+  if (h < 12) return "Bom dia";
+  if (h < 18) return "Boa tarde";
+  return "Boa noite";
+}
+
+function firstName(full: string) {
+  const parts = full.split(" ").filter((p) => !/^(dr|dra|sr|sra)\.?$/i.test(p));
+  return parts[0] ?? "";
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export default function OverviewPage() {
   const { account, knowledge, persona, conversations, appointments, integrations } = usePanel();
   const now = new Date();
-  const kbPct = knowledgeCompleteness(knowledge);
+  const bot = persona.name || "sua assistente";
 
   const today = conversationsBetween(conversations, daysAgo(0), now);
   const week = conversationsBetween(conversations, daysAgo(6), now);
-  const todaysAppointments = appointmentsOn(appointments, now);
-  const upcoming = appointments.filter((a) => a.status !== "cancelado" && new Date(a.start) >= now).slice(0, 5);
-  const attention = needsAttention(conversations).slice(0, 4);
+  const botBookedToday = appointments.filter((a) => a.source === "bot" && a.status !== "cancelado" && new Date(a.start).toDateString() === now.toDateString()).length;
+  const agendaToday = appointmentsOn(appointments, now);
+  // Hoje inteiro (o que já passou fica apagado) + próximos dias até ter 4 horários pela frente.
+  const upcomingToday = agendaToday.filter((a) => new Date(a.start) > now).length;
+  const later = appointments
+    .filter((a) => a.status !== "cancelado" && new Date(a.start) > now && new Date(a.start).toDateString() !== now.toDateString())
+    .slice(0, Math.max(0, 4 - upcomingToday));
+  const agendaList = [...agendaToday, ...later];
+  const waiting = needsAttention(conversations);
 
+  const kbPct = knowledgeCompleteness(knowledge);
   const steps = [
-    { done: !!account, label: "Criar sua conta", href: "/painel/conta", icon: UserRound },
-    { done: kbPct >= 70, label: `Preencher a base de conhecimento (${kbPct}%)`, href: "/painel/conhecimento", icon: BookOpen },
-    { done: !!persona.updatedAt, label: "Definir a personalidade do bot", href: "/painel/bot", icon: Bot },
-    { done: integrations.whatsapp.connected, label: "Conectar o WhatsApp", href: "/painel/conexoes", icon: Plug },
-    { done: integrations.googleCalendar.connected, label: "Conectar o Google Agenda (opcional)", href: "/painel/conexoes", icon: CalendarDays },
+    { done: kbPct >= 70, label: "Contar sobre o seu negócio", detail: `${kbPct}% preenchido`, href: "/painel/conhecimento" },
+    { done: !!persona.updatedAt, label: `Escolher o jeito de falar da ${bot}`, href: "/painel/bot" },
+    { done: integrations.whatsapp.connected, label: "Conectar o WhatsApp", href: "/painel/conexoes" },
   ];
-  const doneCount = steps.filter((s) => s.done).length;
+  const live = integrations.whatsapp.connected;
 
   return (
-    <>
-      <PageHeader
-        title={`Olá, ${firstName(account?.name ?? "")} 👋`}
-        description={`Resumo do atendimento de ${knowledge.businessName || "seu negócio"}.`}
-      />
+    <div className="space-y-12">
+      {/* Recado do dia: a abertura do painel é o que a assistente tem a dizer. */}
+      <section aria-labelledby="recado">
+        <p className="text-[0.9375rem] text-grafite-2">
+          {now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}
+        </p>
+        <h1 id="recado" className="mt-1 text-[1.75rem] font-extrabold tracking-[-0.015em]">
+          {greeting(now.getHours())}, {firstName(account?.name ?? "")}.
+        </h1>
 
-      {doneCount < steps.length && (
-        <Card className="mb-6">
-          <CardHeader
-            title="Deixe seu assistente pronto para atender"
-            description={`${doneCount} de ${steps.length} passos concluídos`}
-          />
-          <div className="px-5 pt-3">
-            <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-brand-500 transition-all" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
-            </div>
-          </div>
-          <ul className="grid gap-1 p-3 sm:grid-cols-2">
-            {steps.map((s) => (
-              <li key={s.label}>
-                <Link href={s.href} className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-slate-50">
-                  {s.done ? <CheckCircle2 className="h-5 w-5 text-brand-600" /> : <Circle className="h-5 w-5 text-slate-300" />}
-                  <span className={cn("flex-1", s.done ? "text-slate-400 line-through" : "text-slate-700")}>{s.label}</span>
-                  {!s.done && <ArrowRight className="h-4 w-4 text-slate-400" />}
+        {live ? (
+          <p className="mt-4 max-w-[34ch] text-[1.75rem] leading-snug text-grafite sm:text-[2.125rem]">
+            Hoje a {bot} atendeu <strong className="whitespace-nowrap font-extrabold text-brand-700">{plural(today.length, "pessoa", "pessoas")}</strong>
+            {" "}e marcou <strong className="whitespace-nowrap font-extrabold text-brand-700">{plural(botBookedToday, "horário", "horários")}</strong>.{" "}
+            {waiting.length > 0 ? (
+              <Link href="/painel/conversas?f=humano" className="font-bold hover:underline">
+                <Marca>{waiting.length === 1 ? "1 conversa espera você." : `${waiting.length} conversas esperam você.`}</Marca>
+              </Link>
+            ) : (
+              <span className="text-grafite-2">Nada esperando por você.</span>
+            )}
+          </p>
+        ) : (
+          <p className="mt-4 max-w-[34ch] text-[1.75rem] leading-snug sm:text-[2.125rem]">
+            A {bot} ainda não está atendendo. Faltam {steps.filter((s) => !s.done).length} passos para ela começar.
+          </p>
+        )}
+
+        {steps.some((s) => !s.done) && (
+          <ol className="mt-6 max-w-xl divide-y divide-pauta border-y border-pauta">
+            {steps.map((s, i) => (
+              <li key={s.href}>
+                <Link href={s.href} className="group flex items-center gap-4 py-3">
+                  <span
+                    className={cn(
+                      "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-sm font-bold",
+                      s.done ? "border-brand-600 bg-brand-600 text-white" : "border-brand-200 text-brand-700",
+                    )}
+                  >
+                    {s.done ? <Check className="h-4 w-4" aria-label="Feito" /> : i + 1}
+                  </span>
+                  <span className={cn("flex-1", s.done ? "text-grafite-2 line-through" : "font-bold group-hover:text-brand-700")}>{s.label}</span>
+                  {s.detail && !s.done && <span className="text-sm text-grafite-2">{s.detail}</span>}
                 </Link>
               </li>
             ))}
-          </ul>
-        </Card>
-      )}
+          </ol>
+        )}
+      </section>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi icon={MessagesSquare} label="Conversas hoje" value={today.length} hint={`${week.length} nos últimos 7 dias`} />
-        <Kpi icon={CalendarCheck} label="Agendamentos hoje" value={todaysAppointments.length} hint={upcoming.length ? `próximo: ${sameDay(new Date(upcoming[0].start), now) ? "hoje" : new Date(upcoming[0].start).toLocaleDateString("pt-BR", { weekday: "short" })} às ${formatTime(upcoming[0].start)}` : "nenhum próximo"} />
-        <Kpi icon={Bot} label="Resolvidas pelo bot" value={`${botResolutionRate(week)}%`} hint="últimos 7 dias" />
-        <Kpi icon={Clock} label="Aguardando você" value={attention.length} hint="conversas passadas para humano" highlight={attention.length > 0} />
-      </div>
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader
-            title="Precisam de atenção"
-            description="Conversas que o bot passou para a equipe"
-            action={<Link href="/painel/conversas" className="text-sm font-medium text-brand-700 hover:underline">Ver todas</Link>}
-          />
-          {attention.length === 0 ? (
-            <EmptyState icon={<CheckCircle2 className="h-5 w-5" />} title="Tudo em dia" description="Nenhuma conversa aguardando atendimento humano." />
+      <div className="grid gap-10 lg:grid-cols-[1.15fr_1fr]">
+        {/* Esperando você */}
+        <section aria-labelledby="esperando">
+          <div className="flex items-baseline justify-between border-b-2 border-grafite pb-2">
+            <h2 id="esperando" className="text-lg font-extrabold">Esperando você</h2>
+            <Link href="/painel/conversas" className="text-sm font-bold text-brand-700 hover:underline">Todas as conversas</Link>
+          </div>
+          {waiting.length === 0 ? (
+            <p className="py-6 text-grafite-2">Quando a {bot} precisar de você, a conversa aparece aqui.</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
-              {attention.map((c) => (
+            <ul className="divide-y divide-pauta">
+              {waiting.slice(0, 5).map((c) => (
                 <li key={c.id}>
-                  <Link href={`/painel/conversas?c=${c.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-slate-50">
+                  <Link href={`/painel/conversas?c=${c.id}`} className="flex items-start gap-3 py-3.5 hover:bg-white">
                     <Avatar name={c.contactName} />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-slate-900">{c.contactName}</p>
-                      <p className="truncate text-sm text-slate-500">{c.messages[c.messages.length - 1]?.text}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs text-slate-400">{formatRelative(lastAt(c))}</p>
-                      {c.unread > 0 && <Badge color="green" className="mt-1">{c.unread} nova{c.unread > 1 ? "s" : ""}</Badge>}
+                      <p className="flex items-baseline justify-between gap-3">
+                        <span className="font-bold">{c.contactName}</span>
+                        <span className="shrink-0 text-sm text-grafite-2">{formatRelative(lastAt(c))}</span>
+                      </p>
+                      <p className="mt-0.5 line-clamp-2 text-[0.9375rem] text-grafite-2">“{c.messages[c.messages.length - 1]?.text}”</p>
                     </div>
                   </Link>
                 </li>
               ))}
             </ul>
           )}
-        </Card>
+        </section>
 
-        <Card>
-          <CardHeader
-            title="Próximos agendamentos"
-            action={<Link href="/painel/agenda" className="text-sm font-medium text-brand-700 hover:underline">Abrir agenda</Link>}
-          />
-          {upcoming.length === 0 ? (
-            <EmptyState icon={<CalendarDays className="h-5 w-5" />} title="Agenda livre" description="Quando o bot marcar horários, eles aparecem aqui." />
+        {/* Agenda: folha pautada, horário na margem */}
+        <section aria-labelledby="agenda-hoje">
+          <div className="flex items-baseline justify-between border-b-2 border-grafite pb-2">
+            <h2 id="agenda-hoje" className="text-lg font-extrabold">{later.length ? "Hoje e próximos dias" : "Agenda de hoje"}</h2>
+            <Link href="/painel/agenda" className="text-sm font-bold text-brand-700 hover:underline">Abrir agenda</Link>
+          </div>
+          {agendaList.length === 0 ? (
+            <p className="py-6 text-grafite-2">Nenhum horário marcado. Quando a {bot} agendar alguém, aparece aqui.</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
-              {upcoming.map((a) => (
-                <li key={a.id} className="flex items-center gap-4 px-5 py-3">
-                  <div className="w-14 text-center">
-                    <p className="text-xs uppercase text-slate-400">{new Date(a.start).toLocaleDateString("pt-BR", { weekday: "short" })}</p>
-                    <p className="text-sm font-semibold text-slate-900">{formatTime(a.start)}</p>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-slate-900">{a.clientName}</p>
-                    <p className="truncate text-sm text-slate-500">{a.serviceName}</p>
-                  </div>
-                  <Badge color={a.status === "confirmado" ? "green" : "amber"}>{a.status}</Badge>
-                </li>
-              ))}
+            <ul>
+              {agendaList.map((a) => {
+                const past = new Date(a.start) < now;
+                const d = new Date(a.start);
+                const isToday = d.toDateString() === now.toDateString();
+                return (
+                  <li key={a.id} className={cn("grid grid-cols-[4.5rem_1fr] border-b border-pauta", past && "opacity-55")}>
+                    <span className="border-r border-red-200 py-3 pr-3 text-right font-bold text-brand-700">
+                      <span className="block text-xs font-normal text-grafite-2">{isToday ? "hoje" : d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")}</span>
+                      {formatTime(a.start)}
+                    </span>
+                    <span className="py-3 pl-4">
+                      <span className="block font-bold">{a.clientName}</span>
+                      <span className="text-[0.9375rem] text-grafite-2">
+                        {a.serviceName}
+                        {a.status === "pendente" && <span className="ml-2 font-bold text-grafite">(a confirmar)</span>}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           )}
-        </Card>
+        </section>
       </div>
-    </>
-  );
-}
 
-function Kpi({ icon: Icon, label, value, hint, highlight }: { icon: React.ElementType; label: string; value: React.ReactNode; hint: string; highlight?: boolean }) {
-  return (
-    <Card className={cn("p-5", highlight && "border-amber-200 bg-amber-50/50")}>
-      <div className="flex items-center gap-2 text-sm text-slate-500">
-        <Icon className="h-4 w-4" />
-        {label}
-      </div>
-      <p className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">{value}</p>
-      <p className="mt-1 text-xs text-slate-500">{hint}</p>
-    </Card>
+      {week.length > 0 && (
+        <p className="max-w-[70ch] border-t border-pauta pt-5 text-[0.9375rem] text-grafite-2">
+          Nos últimos 7 dias: {plural(week.length, "conversa", "conversas")}, {botResolutionRate(week)}% resolvidas sem você,
+          primeira resposta em {avgFirstResponseSec(week)} segundos em média.{" "}
+          <Link href="/painel/relatorios" className="font-bold text-brand-700 hover:underline">Ver relatórios</Link>
+        </p>
+      )}
+    </div>
   );
-}
-
-function firstName(full: string) {
-  const parts = full.split(" ").filter((p) => !/^(dr|dra|sr|sra)\.?$/i.test(p));
-  return parts[0] ?? "";
 }

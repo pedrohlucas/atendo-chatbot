@@ -23,10 +23,10 @@ const PERIODS = [
   { days: 30, label: "30 dias" },
 ];
 
-// Escala sequencial de um só tom (verde da marca), do mais claro ao mais escuro.
-const SEQ = ["#f1f5f9", "#d1fae5", "#a7f3d0", "#6ee7b7", "#34d399", "#10b981", "#059669", "#047857"];
-const BAR = "#10b981";
-const BAR_PEAK = "#047857";
+// Escala sequencial de um só tom (tinta azul), do mais claro ao mais escuro.
+const SEQ = ["#eef1f6", "#dce5f6", "#b9c9ec", "#8ea6dd", "#6481c9", "#3555b5", "#233d91", "#111d47"];
+const BAR = "#6481c9";
+const BAR_PEAK = "#233d91";
 const AXIS = { fontSize: 11, fill: "#64748b" };
 
 export default function ReportsPage() {
@@ -67,14 +67,14 @@ export default function ReportsPage() {
     <>
       <PageHeader
         title="Relatórios"
-        description="Quanto o bot atendeu, quanto agendou e quando seus clientes mais procuram você."
+        description="Quanto a assistente atendeu, quanto agendou e quando seus clientes mais procuram você."
         action={
-          <div className="flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm">
+          <div className="flex rounded-md border border-pauta bg-white p-0.5">
             {PERIODS.map((p) => (
               <button
                 key={p.days}
                 onClick={() => setDays(p.days)}
-                className={cn("rounded-md px-3 py-1.5 text-sm font-medium", days === p.days ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-50")}
+                className={cn("rounded-md px-3 py-1.5 text-sm font-medium", days === p.days ? "bg-brand-600 text-white" : "text-slate-600 hover:bg-slate-50")}
               >
                 {p.label}
               </button>
@@ -85,17 +85,17 @@ export default function ReportsPage() {
 
       {data.list.length === 0 ? (
         <Card>
-          <EmptyState icon={<BarChart3 className="h-5 w-5" />} title="Ainda sem dados" description="Assim que o bot começar a atender no WhatsApp, os números aparecem aqui." />
+          <EmptyState icon={<BarChart3 className="h-5 w-5" />} title="Ainda sem dados" description="Assim que a assistente começar a atender no WhatsApp, os números aparecem aqui." />
         </Card>
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <Stat label="Conversas" value={data.list.length} hint={delta === null ? "sem período anterior para comparar" : `${delta >= 0 ? "+" : ""}${delta}% vs. período anterior`} />
-            <Stat label="Agendamentos pelo bot" value={data.botAppts} hint="sem cancelados" />
+          <dl className="grid divide-pauta overflow-hidden rounded-[10px] border border-pauta bg-white max-lg:divide-y sm:grid-cols-2 lg:grid-cols-5 lg:divide-x">
+            <Stat label="Conversas" value={data.list.length} hint={delta === null ? "primeiro período com dados" : `${delta >= 0 ? "+" : ""}${delta}% vs. período anterior`} />
+            <Stat label="Horários marcados" value={data.botAppts} hint="pela assistente, sem cancelados" />
             <Stat label="Resolvidas sem humano" value={`${data.resolution}%`} hint={`${data.handoffs} passaram para a equipe`} />
-            <Stat label="1ª resposta" value={data.firstResponse < 60 ? `${data.firstResponse}s` : `${Math.round(data.firstResponse / 60)} min`} hint="tempo médio" />
+            <Stat label="Primeira resposta" value={data.firstResponse < 60 ? `${data.firstResponse}s` : `${Math.round(data.firstResponse / 60)} min`} hint="tempo médio" />
             <Stat label="Horário de pico" value={data.peak?.hora ?? "—"} hint={`${data.peak?.conversas ?? 0} conversas nesse horário`} />
-          </div>
+          </dl>
 
           <Card>
             <CardHeader
@@ -109,7 +109,7 @@ export default function ReportsPage() {
             {showTable ? (
               <div className="max-h-72 overflow-y-auto">
                 <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-slate-50 text-left text-xs uppercase text-slate-500">
+                  <thead className="sticky top-0 bg-papel text-left text-xs text-grafite-2">
                     <tr><th className="px-5 py-2 font-medium">Dia</th><th className="px-5 py-2 text-right font-medium">Conversas</th><th className="px-5 py-2 text-right font-medium">Pedidos de agendamento</th></tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -219,11 +219,11 @@ function Row({ day, values, hours, max }: { day: number; values: number[]; hours
 
 function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint: string }) {
   return (
-    <Card className="p-4">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
-      <p className="mt-0.5 text-xs text-slate-500">{hint}</p>
-    </Card>
+    <div className="px-5 py-4">
+      <dt className="text-sm text-grafite-2">{label}</dt>
+      <dd className="mt-1 text-[1.625rem] font-extrabold leading-none tracking-[-0.01em] text-brand-700">{value}</dd>
+      <dd className="mt-1.5 text-xs text-grafite-2">{hint}</dd>
+    </div>
   );
 }
 
