@@ -4,6 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge, Button, Card, CardHeader, Field, Input, PageHeader } from "@/components/ui";
 import { usePanel } from "@/lib/store";
+import type { Account } from "@/lib/types";
+
+const EMPTY_ACCOUNT: Account = { name: "", email: "", plan: "essencial" };
 
 const PLANS = {
   essencial: { label: "Essencial", desc: "1 número de WhatsApp · até 500 conversas/mês" },
@@ -12,7 +15,7 @@ const PLANS = {
 
 export default function AccountPage() {
   const router = useRouter();
-  const account = usePanel((s) => s.account)!;
+  const account = usePanel((s) => s.account) ?? EMPTY_ACCOUNT;
   const updateAccount = usePanel((s) => s.updateAccount);
   const resetDemoData = usePanel((s) => s.resetDemoData);
   const [name, setName] = useState(account.name);
