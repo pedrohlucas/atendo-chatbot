@@ -173,7 +173,9 @@ function ChatPreview({ persona }: { persona: BotPersona }) {
   const [text, setText] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), [msgs]);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [msgs]);
 
   function send(e: React.FormEvent) {
     e.preventDefault();

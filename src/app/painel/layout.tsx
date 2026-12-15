@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
+import { BRAND } from "@/lib/brand";
 import { Sidebar } from "@/components/painel/sidebar";
 import { usePanel, useHydrated } from "@/lib/store";
 
@@ -40,6 +41,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
           <button onClick={() => setMobileOpen((v) => !v)} className="rounded-md p-2 text-slate-600 hover:bg-slate-100" aria-label="Abrir menu">
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
+          <span className="ml-2 font-semibold text-slate-900">{BRAND.name}</span>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8">{children}</main>
       </div>

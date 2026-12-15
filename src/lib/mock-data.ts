@@ -164,18 +164,24 @@ export function buildDemoConversations(now = new Date()): Conversation[] {
     const script = pick(SCRIPTS, Math.floor(rand() * 1000));
     const name = `${pick(FIRST_NAMES, Math.floor(rand() * 1000))} ${pick(LAST_NAMES, Math.floor(rand() * 1000))}`;
     let t = day.getTime();
+    // Conversas antigas que foram para a equipe já estão resolvidas.
     const handedOff = rand() < 0.08;
     list.push({
       id: uid(),
       contactName: name,
       phone: `(11) 9${Math.floor(1000 + rand() * 8999)}-${Math.floor(1000 + rand() * 8999)}`,
-      status: handedOff ? "humano" : "encerrada",
+      status: "encerrada",
       unread: 0,
       tags: script.tags,
-      messages: script.lines.map(([from, text]) => {
-        t += (from === "bot" ? 0.3 : 1 + rand() * 3) * 60000;
-        return { id: uid(), from, text, at: new Date(t).toISOString() };
-      }),
+      messages: [
+        ...script.lines.map(([from, text]) => {
+          t += (from === "bot" ? 0.3 : 1 + rand() * 3) * 60000;
+          return { id: uid(), from, text, at: new Date(t).toISOString() };
+        }),
+        ...(handedOff
+          ? [{ id: uid(), from: "atendente" as const, text: "Oi! Aqui é da equipe, posso te ajudar com mais alguma coisa?", at: new Date(t + 600000).toISOString() }]
+          : []),
+      ],
     });
   }
 

@@ -139,7 +139,9 @@ function Thread({ conversation: c, onBack }: { conversation: Conversation; onBac
   useEffect(() => {
     if (c.unread) markRead(c.id);
   }, [c.id, c.unread, markRead]);
-  useEffect(() => endRef.current?.scrollIntoView({ block: "end" }), [c.messages.length]);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [c.messages.length]);
 
   const badge = STATUS_BADGE[c.status];
   const dayOf = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });

@@ -90,7 +90,7 @@ export default function ReportsPage() {
       ) : (
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <Stat label="Conversas" value={data.list.length} hint={delta === null ? "—" : `${delta >= 0 ? "+" : ""}${delta}% vs. período anterior`} />
+            <Stat label="Conversas" value={data.list.length} hint={delta === null ? "sem período anterior para comparar" : `${delta >= 0 ? "+" : ""}${delta}% vs. período anterior`} />
             <Stat label="Agendamentos pelo bot" value={data.botAppts} hint="sem cancelados" />
             <Stat label="Resolvidas sem humano" value={`${data.resolution}%`} hint={`${data.handoffs} passaram para a equipe`} />
             <Stat label="1ª resposta" value={data.firstResponse < 60 ? `${data.firstResponse}s` : `${Math.round(data.firstResponse / 60)} min`} hint="tempo médio" />

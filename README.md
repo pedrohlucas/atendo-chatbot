@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Atendo — chatbot de atendimento para pequenos negócios
 
-## Getting Started
+Plataforma que coloca um assistente virtual no WhatsApp de clínicas, consultórios,
+escritórios de advocacia e outros pequenos negócios: responde preços, horários e
+dúvidas frequentes, agenda clientes e passa para a equipe quando precisa de um humano.
 
-First, run the development server:
+> "Atendo" é um nome provisório — trocar em `src/lib/brand.ts`.
+
+## Roteiro
+
+| Fase | O quê | Status |
+|------|-------|--------|
+| 1 | **Painel do cliente** — login, base de conhecimento, personalidade do bot, conversas, agenda, relatórios, conexões | ✅ interface pronta (dados locais) |
+| 2 | **Landing page** — com o mini-formulário que pré-preenche a base de conhecimento após a compra | ⏳ |
+| 3 | **Motor** — backend, banco, autenticação real, WhatsApp Cloud API, IA, Google Agenda | ⏳ |
+
+## Rodando localmente
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abra http://localhost:3000 e clique em **"Explorar com uma clínica de exemplo"**
+para ver o painel com dados de demonstração.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Estrutura
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+src/
+  app/
+    (auth)/login, cadastro     telas de acesso
+    painel/                    painel do cliente
+      conversas/ agenda/ relatorios/
+      conhecimento/ bot/ conexoes/ conta/
+  components/                  UI compartilhada e menu lateral
+  lib/
+    types.ts                   modelo de dados (vira o contrato da API)
+    knowledge-schema.ts        esquema da base de conhecimento (compartilhado com a landing)
+    store.ts                   estado do painel — provisório, salvo no navegador
+    mock-data.ts               dados de demonstração
+    bot-preview.ts             simulador de respostas (substituído pela IA na fase 3)
+    stats.ts                   métricas dos relatórios
+```
 
-## Learn More
+### Importante (fase atual)
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Os dados ficam no `localStorage` do navegador e o login não valida senha. Isso é
+proposital para validar a interface rápido — **não usar com clientes reais** antes
+da fase 3 (backend com autenticação de verdade).

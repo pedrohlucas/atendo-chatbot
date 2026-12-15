@@ -7,7 +7,7 @@ import { knowledgeCompleteness } from "@/lib/knowledge-schema";
 import { lastAt } from "@/lib/mock-data";
 import { appointmentsOn, botResolutionRate, conversationsBetween, daysAgo, needsAttention } from "@/lib/stats";
 import { usePanel } from "@/lib/store";
-import { cn, formatRelative, formatTime } from "@/lib/utils";
+import { cn, formatRelative, formatTime, sameDay } from "@/lib/utils";
 
 export default function OverviewPage() {
   const { account, knowledge, persona, conversations, appointments, integrations } = usePanel();
@@ -32,7 +32,7 @@ export default function OverviewPage() {
   return (
     <>
       <PageHeader
-        title={`Olá, ${account?.name?.split(" ")[0] ?? ""} 👋`}
+        title={`Olá, ${firstName(account?.name ?? "")} 👋`}
         description={`Resumo do atendimento de ${knowledge.businessName || "seu negócio"}.`}
       />
 
@@ -63,7 +63,7 @@ export default function OverviewPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi icon={MessagesSquare} label="Conversas hoje" value={today.length} hint={`${week.length} nos últimos 7 dias`} />
-        <Kpi icon={CalendarCheck} label="Agendamentos hoje" value={todaysAppointments.length} hint={`${upcoming.length ? "próximo às " + formatTime(upcoming[0].start) : "nenhum próximo"}`} />
+        <Kpi icon={CalendarCheck} label="Agendamentos hoje" value={todaysAppointments.length} hint={upcoming.length ? `próximo: ${sameDay(new Date(upcoming[0].start), now) ? "hoje" : new Date(upcoming[0].start).toLocaleDateString("pt-BR", { weekday: "short" })} às ${formatTime(upcoming[0].start)}` : "nenhum próximo"} />
         <Kpi icon={Bot} label="Resolvidas pelo bot" value={`${botResolutionRate(week)}%`} hint="últimos 7 dias" />
         <Kpi icon={Clock} label="Aguardando você" value={attention.length} hint="conversas passadas para humano" highlight={attention.length > 0} />
       </div>
@@ -139,4 +139,9 @@ function Kpi({ icon: Icon, label, value, hint, highlight }: { icon: React.Elemen
       <p className="mt-1 text-xs text-slate-500">{hint}</p>
     </Card>
   );
+}
+
+function firstName(full: string) {
+  const parts = full.split(" ").filter((p) => !/^(dr|dra|sr|sra)\.?$/i.test(p));
+  return parts[0] ?? "";
 }
