@@ -102,18 +102,14 @@ export default function LandingPage() {
           <HeroDemo />
         </section>
 
-        {/* Um dia da assistente, contado pela rolagem */}
-        <section id="como-funciona" aria-labelledby="dia-titulo" className="scroll-mt-20 border-y border-pauta bg-folha">
-          <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
-            <h2 id="dia-titulo" className="max-w-[22ch] text-balance text-[2rem] font-extrabold leading-tight tracking-[-0.02em]">
-              Um dia de trabalho da assistente
+        {/* Conversas ao longo do dia, guiadas pela rolagem */}
+        <section id="como-funciona" aria-labelledby="dia-titulo" className="scroll-mt-16 border-y border-pauta bg-folha">
+          <div className="mx-auto max-w-6xl px-5 pt-20 sm:px-8">
+            <h2 id="dia-titulo" className="max-w-[20ch] text-balance text-[2rem] font-extrabold leading-tight tracking-[-0.02em]">
+              Das 7h às 22h, ninguém fica sem resposta.
             </h2>
-            <p className="mb-12 mt-4 max-w-[52ch] text-pretty text-grafite-2">
-              Ela responde com o que você ensinou: serviços, preços, horários, convênios e regras da casa. O que foge disso,
-              ela passa para você. Role a página para acompanhar o dia.
-            </p>
-            <DayStory />
           </div>
+          <DayStory />
         </section>
 
         {/* Exemplos por segmento */}
