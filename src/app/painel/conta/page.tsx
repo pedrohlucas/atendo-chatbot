@@ -1,0 +1,75 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Badge, Button, Card, CardHeader, Field, Input, PageHeader } from "@/components/ui";
+import { usePanel } from "@/lib/store";
+
+const PLANS = {
+  essencial: { label: "Essencial", desc: "1 número de WhatsApp · até 500 conversas/mês" },
+  profissional: { label: "Profissional", desc: "1 número de WhatsApp · conversas ilimitadas · Google Agenda" },
+};
+
+export default function AccountPage() {
+  const router = useRouter();
+  const account = usePanel((s) => s.account)!;
+  const updateAccount = usePanel((s) => s.updateAccount);
+  const resetDemoData = usePanel((s) => s.resetDemoData);
+  const [name, setName] = useState(account.name);
+  const [saved, setSaved] = useState(false);
+
+  return (
+    <>
+      <PageHeader title="Conta" description="Seus dados de acesso e plano." />
+      <div className="space-y-6">
+        <Card>
+          <CardHeader title="Dados pessoais" />
+          <form
+            className="grid gap-4 p-5 sm:grid-cols-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              updateAccount({ name });
+              setSaved(true);
+            }}
+          >
+            <Field label="Nome"><Input value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} /></Field>
+            <Field label="E-mail" hint="Para trocar o e-mail, fale com o suporte."><Input value={account.email} disabled /></Field>
+            <div className="flex items-center gap-3 sm:col-span-2">
+              <Button type="submit" disabled={name === account.name}>Salvar</Button>
+              {saved && <span className="text-sm text-brand-700">Salvo.</span>}
+            </div>
+          </form>
+        </Card>
+
+        <Card>
+          <CardHeader title="Plano" />
+          <div className="flex items-center justify-between gap-4 p-5">
+            <div>
+              <p className="flex items-center gap-2 font-medium text-slate-900">{PLANS[account.plan].label} <Badge color="green">ativo</Badge></p>
+              <p className="mt-1 text-sm text-slate-500">{PLANS[account.plan].desc}</p>
+            </div>
+            <Button variant="secondary" disabled title="Em breve">Gerenciar plano</Button>
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title="Dados de desenvolvimento" description="Enquanto não temos servidor, tudo fica salvo neste navegador." />
+          <div className="flex flex-wrap gap-3 p-5">
+            <Button variant="secondary" onClick={resetDemoData}>Gerar conversas e agenda de exemplo</Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (!confirm("Apagar todos os dados deste navegador?")) return;
+                localStorage.removeItem("atendo-painel");
+                router.push("/login");
+                location.reload();
+              }}
+            >
+              Apagar dados locais
+            </Button>
+          </div>
+        </Card>
+      </div>
+    </>
+  );
+}
