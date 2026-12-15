@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarCheck, Check, Hand } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// Cena guiada pela rolagem: o celular fica no lugar, inclinado de leve, e as
-// mensagens do dia chegam uma a uma conforme a pessoa rola. Do lado, o horário
-// e o título de cada conversa se revezam. É o único momento animado da página.
+// Cena guiada pela rolagem: um celular que passeia de um lado ao outro da tela,
+// girando suavemente, enquanto a conversa rola dentro dele. É o único momento
+// animado da página.
 //
-// A rolagem define um alvo e o desenho persegue esse alvo a cada quadro
-// (requestAnimationFrame), escrevendo direto no DOM, sem re-renderizar o React.
+// Tudo é contínuo: a rolagem define um alvo e o desenho persegue esse alvo a
+// cada quadro (requestAnimationFrame), escrevendo direto no DOM. O React não
+// re-renderiza durante a rolagem.
 
 type Outcome = "resolvido" | "agendado" | "voce";
 type Msg = { from: "cliente" | "assistente"; text: string };
@@ -111,24 +112,16 @@ function OutcomeTag({ outcome }: { outcome: Outcome }) {
 
 function Bubble({ m }: { m: Msg }) {
   return (
-    <div className={cn("flex", m.from === "cliente" ? "justify-end" : "justify-start")}>
+    <li className={cn("flex", m.from === "cliente" ? "justify-end" : "justify-start")}>
       <p className={cn("max-w-[86%] rounded-lg px-3 py-2 text-[0.875rem] leading-snug text-grafite shadow-sm", m.from === "cliente" ? "bg-chat-saida" : "bg-chat-entrada")}>
         {m.text}
       </p>
-    </div>
+    </li>
   );
 }
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
-
-// Todas as mensagens do dia numa fila só; cada uma sabe a que conversa pertence.
-const THREAD = STEPS.flatMap((s, conv) => s.chat.map((m, k) => ({ m, conv, first: k === 0 })));
-const M = THREAD.length;
-const RANGES = STEPS.map((_, conv) => {
-  const start = THREAD.findIndex((t) => t.conv === conv);
-  return [start, start + STEPS[conv].chat.length - 1] as const;
-});
 
 export function DayStory() {
   const sectionRef = useRef<HTMLDivElement>(null);
@@ -137,8 +130,8 @@ export function DayStory() {
   const threadRef = useRef<HTMLOListElement>(null);
   const clockRef = useRef<HTMLSpanElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
-  const msgRefs = useRef<(HTMLLIElement | null)[]>([]);
   const captionRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const bigRefs = useRef<(HTMLParagraphElement | null)[]>([]);
   const [reduced, setReduced] = useState(false);
 
   useEffect(() => {
@@ -148,76 +141,88 @@ export function DayStory() {
       return () => clearTimeout(id);
     }
 
-    // A rolagem define um alvo; o desenho persegue o alvo a cada quadro.
+    // Onde a conversa i termina dentro da linha do tempo do celular.
+    let anchors: number[] = [];
+    const measure = () => {
+      const thread = threadRef.current;
+      const screen = screenRef.current;
+      if (!thread || !screen) return;
+      const h = screen.clientHeight;
+      anchors = Array.from(thread.querySelectorAll<HTMLElement>("[data-conversa]")).map(
+        (el) => el.offsetTop + el.offsetHeight - h + 12,
+      );
+    };
+
+    // A rolagem vira um alvo; o valor mostrado persegue o alvo a cada quadro.
+    // É isso que tira os "degraus" da roda do mouse.
     let target = 0;
-    let current = 0;
+    let current = -1;
     let raf = 0;
     let lastClock = -1;
 
     const readTarget = () => {
       const el = sectionRef.current;
       if (!el) return;
+      const r = el.getBoundingClientRect();
       const total = el.offsetHeight - window.innerHeight;
-      target = clamp(-el.getBoundingClientRect().top / Math.max(total, 1), 0, 1);
+      target = clamp(-r.top / Math.max(total, 1), 0, 1);
     };
 
     const render = (p: number) => {
-      // pos = quantas mensagens já chegaram (contínuo). A primeira já começa na tela.
-      const pos = 1 + p * (M - 1);
+      // Mede a cada quadro: a altura das mensagens muda quando a fonte termina de carregar.
+      measure();
+      const wide = window.innerWidth >= 1024;
+      const amp = wide ? Math.min(window.innerWidth * 0.2, 300) : 0;
+      const f = p * (N - 1); // posição contínua entre as conversas
 
-      // Cada mensagem surge de baixo, crescendo um pouco, no seu trecho da rolagem.
-      let lastBottom = 0;
-      let prevBottom = 0;
-      const j = clamp(Math.floor(pos - 1e-6), 0, M - 1);
-      for (let k = 0; k < M; k++) {
-        const el = msgRefs.current[k];
-        if (!el) continue;
-        const t = smooth(clamp((pos - k) / 0.55, 0, 1));
-        el.style.opacity = String(t);
-        el.style.transform = `translate3d(0, ${(1 - t) * 14}px, 0) scale(${0.94 + t * 0.06})`;
-        if (k === j - 1) prevBottom = el.offsetTop + el.offsetHeight;
-        if (k === j) lastBottom = el.offsetTop + el.offsetHeight;
-      }
-
-      // A tela acompanha a mensagem que está chegando, como no WhatsApp.
-      const screenH = screenRef.current?.clientHeight ?? 0;
-      const follow = smooth(clamp((pos - j) / 0.55, 0, 1));
-      const bottom = j === 0 ? lastBottom : prevBottom + (lastBottom - prevBottom) * follow;
-      const y = Math.max(0, bottom + 12 - screenH);
+      // Linha do tempo: fica um tempo parada em cada conversa e desliza até a próxima.
+      const i = Math.floor(f);
+      const frac = f - i;
+      const move = smooth(clamp((frac - 0.35) / 0.65, 0, 1));
+      const a = anchors[i] ?? 0;
+      const b = anchors[Math.min(i + 1, N - 1)] ?? a;
+      const y = a + (b - a) * move;
       if (threadRef.current) threadRef.current.style.transform = `translate3d(0, ${-y}px, 0)`;
 
-      // Celular quase parado: só respira, inclinando de leve com a rolagem.
-      const wide = window.innerWidth >= 1024;
-      const wave = Math.sin(p * Math.PI * 2.5);
+      // Celular: vai de um lado ao outro e gira acompanhando o caminho, sem parar de perfil.
+      const x = amp * Math.cos(f * Math.PI) * -1;
+      const ry = -Math.sin(f * Math.PI) * (wide ? 24 : 14) - (wide ? (x / amp) * 10 : 0);
+      const rz = Math.sin(f * Math.PI * 0.5) * 2.5;
+      const lift = Math.abs(Math.sin(f * Math.PI)) * -14;
       if (phoneRef.current) {
-        phoneRef.current.style.transform = wide
-          ? `rotateY(${-14 + wave * 5}deg) rotateX(${5 + Math.cos(p * Math.PI * 2) * 2}deg) translate3d(0, ${wave * -8}px, 0)`
-          : `rotateY(${wave * 6}deg) rotateX(4deg)`;
+        phoneRef.current.style.transform = `translate3d(${x}px, ${lift}px, 0) rotateY(${ry}deg) rotateX(${4 - Math.abs(Math.sin(f * Math.PI)) * 4}deg) rotateZ(${rz}deg)`;
       }
 
-      // Legenda de cada conversa entra e sai devagar, subindo.
-      for (let c = 0; c < N; c++) {
-        const cap = captionRefs.current[c];
-        if (!cap) continue;
-        const [a, b] = RANGES[c];
-        const d = pos < a ? pos - a : pos > b + 1 ? pos - (b + 1) : 0;
-        const o = clamp(1 - Math.abs(d) * 1.6, 0, 1);
-        cap.style.opacity = String(o);
-        cap.style.transform = `translate3d(0, ${-d * 36}px, 0)`;
-        cap.style.visibility = o > 0 ? "visible" : "hidden";
+      // Títulos e horários se cruzam, sem troca seca.
+      for (let k = 0; k < N; k++) {
+        const d = f - k;
+        const o = clamp(1 - Math.abs(d) * 2.4, 0, 1);
+        const cap = captionRefs.current[k];
+        if (cap) {
+          cap.style.opacity = String(o);
+          cap.style.transform = `translate3d(${-x * (wide ? 1.35 : 0)}px, ${-d * 60}px, 0)`;
+          cap.style.visibility = o > 0 ? "visible" : "hidden";
+        }
+        const big = bigRefs.current[k];
+        if (big) {
+          const ob = clamp(1 - Math.abs(d) * 1.6, 0, 1);
+          big.style.opacity = String(ob);
+          big.style.transform = `translate3d(${-d * 18}vw, 0, 0)`;
+          big.style.visibility = ob > 0 ? "visible" : "hidden";
+        }
       }
 
-      const conv = THREAD[j].conv;
-      if (conv !== lastClock && clockRef.current) {
-        clockRef.current.textContent = STEPS[conv].time;
-        lastClock = conv;
+      const nearest = clamp(Math.round(f), 0, N - 1);
+      if (nearest !== lastClock && clockRef.current) {
+        clockRef.current.textContent = STEPS[nearest].time;
+        lastClock = nearest;
       }
       if (barRef.current) barRef.current.style.transform = `scaleX(${p})`;
     };
 
     const tick = () => {
       const diff = target - current;
-      current = Math.abs(diff) < 0.0002 ? target : current + diff * 0.1;
+      current = Math.abs(diff) < 0.0002 ? target : current + diff * 0.09;
       render(current);
       raf = current === target ? 0 : requestAnimationFrame(tick);
     };
@@ -225,17 +230,21 @@ export function DayStory() {
       readTarget();
       if (!raf) raf = requestAnimationFrame(tick);
     };
+    const onResize = () => {
+      measure();
+      wake();
+      render(current);
+    };
 
+    measure();
     readTarget();
     current = target;
     render(current);
-    // A fonte pode chegar depois e mudar a altura das mensagens.
-    document.fonts?.ready.then(() => render(current));
     window.addEventListener("scroll", wake, { passive: true });
-    window.addEventListener("resize", wake);
+    window.addEventListener("resize", onResize);
     return () => {
       window.removeEventListener("scroll", wake);
-      window.removeEventListener("resize", wake);
+      window.removeEventListener("resize", onResize);
       cancelAnimationFrame(raf);
     };
   }, []);
@@ -260,9 +269,9 @@ export function DayStory() {
               <span className="text-2xl font-extrabold text-brand-700">{s.time}</span>
               <span className="text-sm"><OutcomeTag outcome={s.outcome} /></span>
             </p>
-            <div className="mt-3 flex flex-col gap-2 rounded-lg bg-chat-fundo p-3">
+            <ol className="mt-3 flex flex-col gap-2 rounded-lg bg-chat-fundo p-3">
               {s.chat.map((m, k) => <Bubble key={k} m={m} />)}
-            </div>
+            </ol>
           </div>
         ))}
       </div>
@@ -270,65 +279,62 @@ export function DayStory() {
   }
 
   return (
-    <div ref={sectionRef} style={{ height: `${M * 24}vh` }} className="relative">
+    <div ref={sectionRef} style={{ height: `${N * 90}vh` }} className="relative">
       {fullList}
-      <div aria-hidden className="sticky top-16 h-[calc(100vh-4rem)] overflow-hidden">
-        <div className="mx-auto flex h-full max-w-6xl flex-col items-center justify-center gap-6 px-5 sm:px-8 lg:flex-row lg:justify-between lg:gap-12">
-          {/* Legendas: horário grande, título e o que aconteceu */}
-          <div className="relative h-28 w-full max-w-md lg:h-72">
-            {STEPS.map((s, c) => (
-              <div
-                key={s.time}
-                ref={(el) => { captionRefs.current[c] = el; }}
-                className="invisible absolute inset-x-0 top-0 text-center will-change-transform lg:top-1/2 lg:-translate-y-1/2 lg:text-left"
-              >
-                <p className="hidden text-[7rem] font-extrabold leading-[0.9] tracking-[-0.05em] text-brand-100 tabular-nums lg:block">
-                  {s.time}
-                </p>
-                <p className="text-sm font-bold text-grafite-2 tabular-nums lg:hidden">{s.time}</p>
-                <p className="mt-1 text-3xl font-extrabold tracking-[-0.02em] lg:mt-3 lg:text-4xl">{s.title}</p>
-                <p className="mt-2 text-[0.9375rem]">
-                  <OutcomeTag outcome={s.outcome} />
-                </p>
-              </div>
-            ))}
-          </div>
+      <div aria-hidden className="sticky top-16 flex h-[calc(100vh-4rem)] items-center justify-center overflow-hidden [perspective:1600px]">
+        {/* Horários gigantes no fundo, um cruzando o outro */}
+        {STEPS.map((s, k) => (
+          <p
+            key={s.time}
+            ref={(el) => { bigRefs.current[k] = el; }}
+            className="pointer-events-none invisible absolute select-none text-[34vw] font-extrabold leading-none tracking-[-0.05em] text-brand-50 tabular-nums will-change-transform lg:text-[22vw]"
+          >
+            {s.time}
+          </p>
+        ))}
 
-          {/* Celular */}
-          <div className="[perspective:1400px] lg:mr-10">
-            <div ref={phoneRef} className="w-[min(78vw,300px)] will-change-transform">
-              <div className="overflow-hidden rounded-[34px] border-[7px] border-grafite bg-chat-fundo shadow-[0_40px_80px_-30px_rgb(17_29_71/0.55)]">
-                <div className="flex items-center justify-between bg-[#075e54] px-5 pb-1 pt-2 text-[0.75rem] font-bold text-white tabular-nums">
-                  <span ref={clockRef}>{STEPS[0].time}</span>
-                  <span className="h-4 w-16 rounded-full bg-black/40" />
-                  <span>5G</span>
-                </div>
-                <div className="flex items-center gap-3 bg-[#075e54] px-4 pb-3 pt-1 text-white">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-sm font-bold">BV</span>
-                  <div>
-                    <p className="text-sm font-bold">Clínica Bem Viver</p>
-                    <p className="text-[0.6875rem] opacity-80">online agora</p>
-                  </div>
-                </div>
-                <div ref={screenRef} className="relative h-[min(52vh,420px)] overflow-hidden">
-                  <ol ref={threadRef} className="flex flex-col gap-2 p-3 will-change-transform">
-                    {THREAD.map(({ m, conv, first }, k) => (
-                      <li
-                        key={k}
-                        ref={(el) => { msgRefs.current[k] = el; }}
-                        className="flex origin-bottom flex-col gap-2 opacity-0"
-                      >
-                        {first && (
-                          <p className="mx-auto mt-2 rounded-md bg-folha/80 px-2 py-0.5 text-[0.6875rem] font-bold text-grafite-2 tabular-nums">
-                            Hoje, {STEPS[conv].time}
-                          </p>
-                        )}
-                        <Bubble m={m} />
-                      </li>
-                    ))}
-                  </ol>
-                </div>
+        {/* Legendas do outro lado do celular */}
+        {STEPS.map((s, k) => (
+          <div
+            key={s.time}
+            ref={(el) => { captionRefs.current[k] = el; }}
+            className="invisible absolute top-6 z-10 w-[min(86vw,340px)] text-center will-change-transform lg:top-auto lg:text-left"
+          >
+            <p className="text-3xl font-extrabold tracking-[-0.02em] lg:text-4xl">{s.title}</p>
+            <p className="mt-2 text-[0.9375rem]">
+              <OutcomeTag outcome={s.outcome} />
+            </p>
+          </div>
+        ))}
+
+        {/* Celular */}
+        <div ref={phoneRef} className="relative mt-16 w-[min(78vw,300px)] will-change-transform lg:mt-0">
+          <div className="overflow-hidden rounded-[34px] border-[7px] border-grafite bg-chat-fundo shadow-[0_40px_80px_-30px_rgb(17_29_71/0.55)]">
+            <div className="flex items-center justify-between bg-[#075e54] px-5 pb-1 pt-2 text-[0.75rem] font-bold text-white tabular-nums">
+              <span ref={clockRef}>{STEPS[0].time}</span>
+              <span className="h-4 w-16 rounded-full bg-black/40" />
+              <span>5G</span>
+            </div>
+            <div className="flex items-center gap-3 bg-[#075e54] px-4 pb-3 pt-1 text-white">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-sm font-bold">BV</span>
+              <div>
+                <p className="text-sm font-bold">Clínica Bem Viver</p>
+                <p className="text-[0.6875rem] opacity-80">online agora</p>
               </div>
+            </div>
+            <div ref={screenRef} className="relative h-[min(52vh,420px)] overflow-hidden">
+              <ol ref={threadRef} className="flex flex-col gap-2 p-3 will-change-transform">
+                {STEPS.map((s) => (
+                  <li key={s.time} data-conversa className="flex flex-col gap-2">
+                    <p className="mx-auto my-1 rounded-md bg-folha/80 px-2 py-0.5 text-[0.6875rem] font-bold text-grafite-2 tabular-nums">
+                      Hoje, {s.time}
+                    </p>
+                    <ol className="flex flex-col gap-2">
+                      {s.chat.map((m, k) => <Bubble key={k} m={m} />)}
+                    </ol>
+                  </li>
+                ))}
+              </ol>
             </div>
           </div>
         </div>
