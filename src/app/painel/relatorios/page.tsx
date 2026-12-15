@@ -15,6 +15,7 @@ import {
   topTags,
 } from "@/lib/stats";
 import { usePanel } from "@/lib/store";
+import { useTheme } from "@/lib/theme";
 import { WEEKDAYS_SHORT, cn } from "@/lib/utils";
 
 const PERIODS = [
@@ -23,13 +24,22 @@ const PERIODS = [
   { days: 30, label: "30 dias" },
 ];
 
-// Escala sequencial de um só tom (tinta azul), do mais claro ao mais escuro.
-const SEQ = ["#eef1f6", "#dce5f6", "#b9c9ec", "#8ea6dd", "#6481c9", "#3555b5", "#233d91", "#111d47"];
-const BAR = "#6481c9";
-const BAR_PEAK = "#233d91";
-const AXIS = { fontSize: 11, fill: "#64748b" };
+// Cores dos gráficos por tema. Sequencial de um só tom (tinta azul):
+// no claro vai do papel à tinta escura; no escuro, do fundo à tinta clara.
+const PALETTES = {
+  light: {
+    seq: ["#eef1f6", "#dce5f6", "#b9c9ec", "#8ea6dd", "#6481c9", "#3555b5", "#233d91", "#111d47"],
+    bar: "#6481c9", peak: "#233d91", grid: "#e2e8f0", axisLine: "#cbd5e1", tick: "#64748b", cursor: "#f1f5f9",
+  },
+  dark: {
+    seq: ["#1a2130", "#1f2d55", "#2c3f7a", "#3a55a6", "#4f6fd6", "#7391e8", "#a9bdf7", "#dbe4fd"],
+    bar: "#4f6fd6", peak: "#a9bdf7", grid: "#283143", axisLine: "#3a4458", tick: "#9aa4b8", cursor: "#1f2737",
+  },
+};
 
 export default function ReportsPage() {
+  const C = PALETTES[useTheme()];
+  const AXIS = { fontSize: 11, fill: C.tick };
   const conversations = usePanel((s) => s.conversations);
   const appointments = usePanel((s) => s.appointments);
   const [days, setDays] = useState(30);
@@ -69,7 +79,7 @@ export default function ReportsPage() {
         title="Relatórios"
         description="Quanto a assistente atendeu, quanto agendou e quando seus clientes mais procuram você."
         action={
-          <div className="flex rounded-md border border-pauta bg-white p-0.5">
+          <div className="flex rounded-md border border-pauta bg-folha p-0.5">
             {PERIODS.map((p) => (
               <button
                 key={p.days}
@@ -89,7 +99,7 @@ export default function ReportsPage() {
         </Card>
       ) : (
         <div className="space-y-6">
-          <dl className="grid divide-pauta overflow-hidden rounded-[10px] border border-pauta bg-white max-lg:divide-y sm:grid-cols-2 lg:grid-cols-5 lg:divide-x">
+          <dl className="grid divide-pauta overflow-hidden rounded-[10px] border border-pauta bg-folha max-lg:divide-y sm:grid-cols-2 lg:grid-cols-5 lg:divide-x">
             <Stat label="Conversas" value={data.list.length} hint={delta === null ? "primeiro período com dados" : `${delta >= 0 ? "+" : ""}${delta}% vs. período anterior`} />
             <Stat label="Horários marcados" value={data.botAppts} hint="pela assistente, sem cancelados" />
             <Stat label="Resolvidas sem humano" value={`${data.resolution}%`} hint={`${data.handoffs} passaram para a equipe`} />
@@ -123,11 +133,11 @@ export default function ReportsPage() {
               <div className="h-64 p-4">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.perDay} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
-                    <CartesianGrid vertical={false} stroke="#e2e8f0" />
-                    <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={{ stroke: "#cbd5e1" }} interval="preserveStartEnd" minTickGap={16} />
+                    <CartesianGrid vertical={false} stroke={C.grid} />
+                    <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={{ stroke: C.axisLine }} interval="preserveStartEnd" minTickGap={16} />
                     <YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} />
-                    <Tooltip cursor={{ fill: "#f1f5f9" }} content={<ChartTip unit="conversas" />} />
-                    <Bar dataKey="conversas" fill={BAR} radius={[4, 4, 0, 0]} maxBarSize={22} />
+                    <Tooltip cursor={{ fill: C.cursor }} content={<ChartTip unit="conversas" />} />
+                    <Bar dataKey="conversas" fill={C.bar} radius={[4, 4, 0, 0]} maxBarSize={22} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -143,13 +153,13 @@ export default function ReportsPage() {
               <div className="h-60 p-4">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.perHour.slice(6, 22)} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
-                    <CartesianGrid vertical={false} stroke="#e2e8f0" />
-                    <XAxis dataKey="hora" tick={AXIS} tickLine={false} axisLine={{ stroke: "#cbd5e1" }} />
+                    <CartesianGrid vertical={false} stroke={C.grid} />
+                    <XAxis dataKey="hora" tick={AXIS} tickLine={false} axisLine={{ stroke: C.axisLine }} />
                     <YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} />
-                    <Tooltip cursor={{ fill: "#f1f5f9" }} content={<ChartTip unit="conversas" />} />
+                    <Tooltip cursor={{ fill: C.cursor }} content={<ChartTip unit="conversas" />} />
                     <Bar dataKey="conversas" radius={[4, 4, 0, 0]} maxBarSize={22}>
                       {data.perHour.slice(6, 22).map((h) => (
-                        <Cell key={h.hora} fill={h.hora === data.peak?.hora ? BAR_PEAK : BAR} />
+                        <Cell key={h.hora} fill={h.hora === data.peak?.hora ? C.peak : C.bar} />
                       ))}
                     </Bar>
                   </BarChart>
@@ -182,12 +192,12 @@ export default function ReportsPage() {
                 <div />
                 {hoursShown.map((h) => <div key={h} className="pb-1 text-center text-[11px] text-slate-400">{h}h</div>)}
                 {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-                  <Row key={d} day={d} values={hoursShown.map((h) => data.grid[d][h])} hours={hoursShown} max={gridMax} />
+                  <Row key={d} seq={C.seq} day={d} values={hoursShown.map((h) => data.grid[d][h])} hours={hoursShown} max={gridMax} />
                 ))}
               </div>
               <div className="mt-4 flex items-center gap-2 text-xs text-slate-500">
                 menos
-                {SEQ.map((c) => <span key={c} className="h-3 w-5 rounded-sm" style={{ background: c }} />)}
+                {C.seq.map((c) => <span key={c} className="h-3 w-5 rounded-sm" style={{ background: c }} />)}
                 mais
               </div>
             </div>
@@ -198,16 +208,16 @@ export default function ReportsPage() {
   );
 }
 
-function Row({ day, values, hours, max }: { day: number; values: number[]; hours: number[]; max: number }) {
+function Row({ seq, day, values, hours, max }: { seq: string[]; day: number; values: number[]; hours: number[]; max: number }) {
   return (
     <>
       <div className="flex items-center text-xs text-slate-500">{WEEKDAYS_SHORT[day]}</div>
       {values.map((v, i) => {
-        const level = v === 0 ? 0 : Math.min(SEQ.length - 1, 1 + Math.floor((v / max) * (SEQ.length - 2)));
+        const level = v === 0 ? 0 : Math.min(seq.length - 1, 1 + Math.floor((v / max) * (seq.length - 2)));
         const label = `${WEEKDAYS_SHORT[day]} ${hours[i]}h: ${v} conversa${v === 1 ? "" : "s"}`;
         return (
-          <div key={i} className="group relative h-7 rounded-sm" style={{ background: SEQ[level] }} aria-label={label}>
-            <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-1 text-xs text-white group-hover:block">
+          <div key={i} className="group relative h-7 rounded-sm" style={{ background: seq[level] }} aria-label={label}>
+            <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-[#111827] px-2 py-1 text-xs text-white group-hover:block">
               {label}
             </span>
           </div>
@@ -230,7 +240,7 @@ function Stat({ label, value, hint }: { label: string; value: React.ReactNode; h
 function ChartTip({ active, payload, label, unit }: { active?: boolean; payload?: { value: number }[]; label?: string; unit: string }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-md border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
+    <div className="rounded-md border border-slate-200 bg-folha px-3 py-2 text-xs shadow-md">
       <p className="text-slate-500">{label}</p>
       <p className="font-semibold text-slate-900">{payload[0].value} {unit}</p>
     </div>

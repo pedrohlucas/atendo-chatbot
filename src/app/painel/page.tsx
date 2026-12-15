@@ -111,7 +111,7 @@ export default function OverviewPage() {
             <ul className="divide-y divide-pauta">
               {waiting.slice(0, 5).map((c) => (
                 <li key={c.id}>
-                  <Link href={`/painel/conversas?c=${c.id}`} className="flex items-start gap-3 py-3.5 hover:bg-white">
+                  <Link href={`/painel/conversas?c=${c.id}`} className="flex items-start gap-3 py-3.5 hover:bg-folha">
                     <Avatar name={c.contactName} />
                     <div className="min-w-0 flex-1">
                       <p className="flex items-baseline justify-between gap-3">

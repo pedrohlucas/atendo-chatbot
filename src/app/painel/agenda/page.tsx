@@ -191,7 +191,7 @@ function AppointmentDialog({ draft, onClose }: { draft: Draft; onClose: () => vo
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
       <Card className="relative w-full max-w-lg">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <h2 className="font-semibold">{a.id ? "Editar agendamento" : "Novo agendamento"}</h2>

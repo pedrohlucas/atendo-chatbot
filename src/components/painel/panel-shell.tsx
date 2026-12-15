@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { BRAND } from "@/lib/brand";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Sidebar } from "@/components/painel/sidebar";
 import { usePanel, useHydrated } from "@/lib/store";
 
@@ -27,7 +28,7 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
 
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setMobileOpen(false)} />
+          <div className="absolute inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
           <aside className="absolute inset-y-0 left-0 w-64 shadow-xl">
             <Sidebar onNavigate={() => setMobileOpen(false)} />
           </aside>
@@ -35,11 +36,12 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
       )}
 
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-30 flex h-14 items-center border-b border-pauta bg-white px-4 lg:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center border-b border-pauta bg-folha px-4 lg:hidden">
           <button onClick={() => setMobileOpen((v) => !v)} className="rounded-md p-2 text-slate-600 hover:bg-slate-100" aria-label="Abrir menu">
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
-          <span className="ml-2 font-extrabold text-brand-700">{BRAND.name}</span>
+          <span className="ml-2 flex-1 font-extrabold text-brand-700">{BRAND.name}</span>
+          <ThemeToggle />
         </header>
         {/*
           O layout sempre renderiza {children} (o Next.js precisa ver cada página

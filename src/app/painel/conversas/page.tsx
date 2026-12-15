@@ -176,7 +176,7 @@ function Thread({ conversation: c, onBack }: { conversation: Conversation; onBac
         )}
       </div>
 
-      <div className="flex-1 space-y-2 overflow-y-auto bg-[#efeae2] px-4 py-4">
+      <div className="flex-1 space-y-2 overflow-y-auto bg-chat-fundo px-4 py-4">
         {c.messages.map((m, i) => {
           const day = dayOf(m.at);
           const showDay = i === 0 || day !== dayOf(c.messages[i - 1].at);
@@ -185,11 +185,11 @@ function Thread({ conversation: c, onBack }: { conversation: Conversation; onBac
             <div key={m.id}>
               {showDay && (
                 <p className="my-3 text-center">
-                  <span className="rounded-md bg-white/80 px-2 py-1 text-xs text-slate-500 shadow-sm">{day}</span>
+                  <span className="rounded-md bg-folha/80 px-2 py-1 text-xs text-slate-500 shadow-sm">{day}</span>
                 </p>
               )}
               <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
-                <div className={cn("max-w-[75%] rounded-lg px-3 py-2 text-sm shadow-sm", mine ? "bg-[#d9fdd3]" : "bg-white")}>
+                <div className={cn("max-w-[75%] rounded-lg px-3 py-2 text-sm shadow-sm", mine ? "bg-chat-saida" : "bg-chat-entrada")}>
                   {mine && (
                     <p className="mb-0.5 flex items-center gap-1 text-[11px] font-medium" style={{ color: m.from === "bot" ? persona.color : "#b45309" }}>
                       {m.from === "bot" ? <><Bot className="h-3 w-3" /> {persona.name}</> : <><UserRound className="h-3 w-3" /> Equipe</>}

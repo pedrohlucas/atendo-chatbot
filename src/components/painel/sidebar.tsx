@@ -16,6 +16,7 @@ import {
 import { BRAND } from "@/lib/brand";
 import { usePanel } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 type Item = { href: string; label: string; icon: React.ElementType; badge?: "unread" };
 
@@ -56,7 +57,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   ];
 
   return (
-    <nav aria-label="Painel" className="flex h-full flex-col bg-white">
+    <nav aria-label="Painel" className="flex h-full flex-col bg-folha">
       <div className="px-5 pb-4 pt-5">
         <p className="text-lg font-extrabold tracking-[-0.02em] text-brand-700">{BRAND.name}</p>
         <Link
@@ -119,6 +120,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           <p className="truncate text-sm font-bold text-grafite">{account?.name}</p>
           <p className="truncate text-xs text-grafite-2">{businessName || account?.email}</p>
         </div>
+        <ThemeToggle />
         <button
           title="Sair"
           aria-label="Sair"

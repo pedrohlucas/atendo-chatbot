@@ -200,7 +200,7 @@ function ChatPreview({ persona }: { persona: BotPersona }) {
           <RotateCcw className="h-4 w-4" />
         </button>
       </div>
-      <div className="h-96 space-y-2 overflow-y-auto bg-[#efeae2] p-4">
+      <div className="h-96 space-y-2 overflow-y-auto bg-chat-fundo p-4">
         <Bubble from="bot" text={persona.greeting} />
         {msgs.map((m, i) => (
           <Bubble key={i} {...m} />
@@ -208,7 +208,7 @@ function ChatPreview({ persona }: { persona: BotPersona }) {
         {msgs.length === 0 && (
           <div className="flex flex-wrap gap-1.5 pt-2">
             {suggestions.map((s) => (
-              <button key={s} onClick={() => setText(s)} className="rounded-full bg-white px-3 py-1 text-xs text-slate-600 shadow-sm hover:bg-slate-50">
+              <button key={s} onClick={() => setText(s)} className="rounded-full bg-folha px-3 py-1 text-xs text-slate-600 shadow-sm hover:bg-slate-50">
                 {s}
               </button>
             ))}
@@ -233,7 +233,7 @@ function Bubble({ from, text }: PreviewMsg) {
       <p
         className={cn(
           "max-w-[85%] whitespace-pre-line rounded-lg px-3 py-2 text-sm shadow-sm",
-          from === "cliente" ? "bg-[#d9fdd3] text-slate-900" : "bg-white text-slate-900",
+          from === "cliente" ? "bg-chat-saida text-slate-900" : "bg-chat-entrada text-slate-900",
         )}
       >
         {text}

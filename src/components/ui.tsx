@@ -4,10 +4,10 @@ import { cn } from "@/lib/utils";
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-brand-600 text-white hover:bg-brand-700",
-  secondary: "bg-white text-brand-700 border border-pauta hover:border-brand-200 hover:bg-brand-50",
+  primary: "bg-brand-600 text-white hover:bg-brand-500",
+  secondary: "bg-folha text-brand-700 border border-pauta hover:border-brand-200 hover:bg-brand-50",
   ghost: "text-grafite-2 hover:bg-brand-50 hover:text-brand-700",
-  danger: "bg-white text-red-600 border border-red-200 hover:bg-red-50",
+  danger: "bg-folha text-red-600 border border-red-200 hover:bg-red-50",
 };
 
 export function Button({
@@ -30,7 +30,7 @@ export function Button({
 }
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-[10px] border border-pauta bg-white", className)} {...props} />;
+  return <div className={cn("rounded-[10px] border border-pauta bg-folha", className)} {...props} />;
 }
 
 export function CardHeader({ title, description, action }: { title: ReactNode; description?: ReactNode; action?: ReactNode }) {
@@ -46,7 +46,7 @@ export function CardHeader({ title, description, action }: { title: ReactNode; d
 }
 
 const fieldBase =
-  "w-full rounded-md border border-pauta bg-white px-3 text-[0.9375rem] text-grafite placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100";
+  "w-full rounded-md border border-pauta bg-folha px-3 text-[0.9375rem] text-grafite placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props },
@@ -133,7 +133,7 @@ export function EmptyState({ icon, title, description, action }: { icon: ReactNo
 
 export function SaveBar({ dirty, onSave, onReset, savedAt }: { dirty: boolean; onSave: () => void; onReset: () => void; savedAt: string | null }) {
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-pauta bg-white/95 px-4 py-3 sm:-mx-8 sm:px-8">
+    <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-pauta bg-folha/95 px-4 py-3 sm:-mx-8 sm:px-8">
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm text-slate-500">
           {dirty

@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/theme-toggle";
 import { BRAND } from "@/lib/brand";
 
 const EXAMPLE: { from: "cliente" | "assistente"; text: string; time: string }[] = [
@@ -10,28 +11,29 @@ const EXAMPLE: { from: "cliente" | "assistente"; text: string; time: string }[] 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-[1fr_1.1fr]">
-      <div className="flex flex-col justify-center bg-white px-6 py-12 sm:px-12">
+      <div className="relative flex flex-col justify-center bg-folha px-6 py-12 sm:px-12">
+        <ThemeToggle className="absolute right-4 top-4" />
         <div className="mx-auto w-full max-w-sm">
           <p className="mb-10 text-xl font-extrabold tracking-[-0.02em] text-brand-700">{BRAND.name}</p>
           {children}
         </div>
       </div>
 
-      <div className="hidden flex-col justify-center bg-brand-700 px-14 py-12 lg:flex">
+      <div className="hidden flex-col justify-center bg-[#1b2f72] px-14 py-12 lg:flex">
         <p className="max-w-[22ch] text-[2.125rem] font-extrabold leading-tight tracking-[-0.015em] text-white">
           Enquanto a clínica dorme, a assistente marca a consulta.
         </p>
-        <div className="mt-10 max-w-md space-y-2 rounded-[10px] bg-[#efeae2] p-4" aria-label="Exemplo de conversa no WhatsApp">
+        <div className="mt-10 max-w-md space-y-2 rounded-[10px] bg-chat-fundo p-4" aria-label="Exemplo de conversa no WhatsApp">
           {EXAMPLE.map((m, i) => (
             <div key={i} className={m.from === "cliente" ? "flex justify-end" : "flex justify-start"}>
-              <p className={`max-w-[85%] rounded-lg px-3 py-2 text-[0.9375rem] text-grafite shadow-sm ${m.from === "cliente" ? "bg-[#d9fdd3]" : "bg-white"}`}>
+              <p className={`max-w-[85%] rounded-lg px-3 py-2 text-[0.9375rem] text-grafite shadow-sm ${m.from === "cliente" ? "bg-chat-saida" : "bg-chat-entrada"}`}>
                 {m.text}
                 <span className="ml-2 align-bottom text-[0.6875rem] text-grafite-2">{m.time}</span>
               </p>
             </div>
           ))}
         </div>
-        <p className="mt-6 max-w-md text-brand-100">
+        <p className="mt-6 max-w-md text-[#dce5f6]">
           Ela responde preços, horários e dúvidas com as informações que você passar, e chama você quando precisa de uma pessoa.
         </p>
       </div>
