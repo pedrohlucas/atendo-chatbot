@@ -135,7 +135,7 @@ export const usePanel = create<PanelState>()(
           set({
             mode: "conta",
             session: { email: c.email },
-            account: { name: c.name, email: c.email, plan: c.plan },
+            account: { name: c.name, email: c.email },
             syncError: null,
             ...fromServer(c.painel, c.businessName),
           }),
@@ -144,7 +144,7 @@ export const usePanel = create<PanelState>()(
           set({
             mode: "exemplo",
             session: { email: "demo@bemviver.com.br" },
-            account: { name: "Dra. Paula Mendes", email: "demo@bemviver.com.br", plan: "profissional" },
+            account: { name: "Dra. Paula Mendes", email: "demo@bemviver.com.br" },
             knowledge: { ...DEMO_KNOWLEDGE, updatedAt: now() },
             persona: { ...DEMO_PERSONA, updatedAt: now() },
             conversations: buildDemoConversations(),

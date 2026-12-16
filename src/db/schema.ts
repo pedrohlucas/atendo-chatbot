@@ -1,7 +1,6 @@
 import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { authUsers } from "drizzle-orm/supabase";
 import type {
-  Account,
   AppointmentStatus,
   BotPersona,
   ConversationStatus,
@@ -28,7 +27,8 @@ export const negocios = pgTable("negocios", {
     .unique()
     .references(() => authUsers.id, { onDelete: "cascade" }),
   nome: text("nome").notNull(),
-  plano: text("plano").$type<Account["plan"]>().notNull().default("essencial"),
+  // Sobra da época de dois planos; hoje há um só. Fica para a cobrança.
+  plano: text("plano").notNull().default("essencial"),
   conhecimento: jsonb("conhecimento").$type<KnowledgeBase>(),
   persona: jsonb("persona").$type<BotPersona>(),
   integracoes: jsonb("integracoes").$type<Integrations>(),

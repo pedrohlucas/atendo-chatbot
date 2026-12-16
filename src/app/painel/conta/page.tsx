@@ -4,15 +4,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge, Button, Card, CardHeader, ConfirmDialog, Field, Input, PageHeader } from "@/components/ui";
 import { atualizarNome } from "@/lib/acoes-conta";
+import { PLANO } from "@/lib/brand";
 import { usePanel } from "@/lib/store";
 import type { Account } from "@/lib/types";
 
-const EMPTY_ACCOUNT: Account = { name: "", email: "", plan: "essencial" };
-
-const PLANS = {
-  essencial: { label: "Essencial", desc: "1 número de WhatsApp, até 500 conversas por mês" },
-  profissional: { label: "Profissional", desc: "1 número de WhatsApp, conversas ilimitadas e Google Agenda" },
-};
+const EMPTY_ACCOUNT: Account = { name: "", email: "" };
 
 export default function AccountPage() {
   const router = useRouter();
@@ -27,7 +23,7 @@ export default function AccountPage() {
 
   return (
     <>
-      <PageHeader title="Conta" description="Seus dados de acesso e plano." />
+      <PageHeader title="Conta" description="Seus dados de acesso e a assinatura." />
       <div className="space-y-6">
         <Card>
           <CardHeader title="Dados pessoais" />
@@ -55,13 +51,13 @@ export default function AccountPage() {
         </Card>
 
         <Card>
-          <CardHeader title="Plano" />
+          <CardHeader title="Assinatura" />
           <div className="flex items-center justify-between gap-4 p-5">
             <div>
-              <p className="flex items-center gap-2 font-medium text-slate-900">{PLANS[account.plan].label} <Badge color="green">ativo</Badge></p>
-              <p className="mt-1 text-sm text-slate-500">{PLANS[account.plan].desc}</p>
+              <p className="flex items-center gap-2 font-medium text-slate-900">R$ {PLANO.preco} por mês <Badge color="green">ativo</Badge></p>
+              <p className="mt-1 text-sm text-slate-500">Tudo incluído: {PLANO.itens.map((i) => i.charAt(0).toLowerCase() + i.slice(1)).join(", ")}.</p>
             </div>
-            <Button variant="secondary" disabled title="Em breve">Gerenciar plano</Button>
+            <Button variant="secondary" disabled title="Em breve">Pagamento</Button>
           </div>
         </Card>
 

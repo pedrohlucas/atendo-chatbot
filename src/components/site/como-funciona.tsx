@@ -254,8 +254,8 @@ export function ComoFunciona() {
               <p className="text-pretty text-[clamp(1.25rem,2.1vw,1.7rem)] font-bold leading-snug">
                 A assistente entende a pergunta, consulta a sua agenda e responde do jeito que a sua equipe responderia.
               </p>
-              <a href="#planos" className={cn(btnSecondary, "mt-5 max-[759px]:mt-3 max-[759px]:h-11")}>
-                Ver os planos
+              <a href="#preco" className={cn(btnSecondary, "mt-5 max-[759px]:mt-3 max-[759px]:h-11")}>
+                Ver o preço
               </a>
             </div>
           </div>

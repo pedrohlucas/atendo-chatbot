@@ -25,7 +25,7 @@ export function QuickSetupForm() {
     e.preventDefault();
     saveDraft(d);
     setSaved(true);
-    document.getElementById("planos")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("preco")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   return (
@@ -136,10 +136,10 @@ export function QuickSetupForm() {
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-4 border-t border-pauta pt-6">
-        <Button type="submit">Guardar e escolher o plano</Button>
+        <Button type="submit">Guardar e ver o preço</Button>
         <p className="text-sm text-grafite-2" aria-live="polite">
           {saved ? (
-            <>Guardado neste navegador. Escolha o plano ou <Link href="/cadastro" className="font-bold text-brand-700 hover:underline">crie a conta agora</Link>.</>
+            <>Guardado neste navegador. Veja o preço abaixo ou <Link href="/cadastro" className="font-bold text-brand-700 hover:underline">crie a conta agora</Link>.</>
           ) : (
             "Nada é cobrado nesta etapa."
           )}

@@ -13,9 +13,7 @@ export function BotaoGoogle() {
   async function ir() {
     setIndo(true);
     setErro("");
-    // Plano escolhido em "Assinar o …" na landing, quando a pessoa veio de lá.
-    const plano = new URLSearchParams(window.location.search).get("plano") ?? undefined;
-    const r = await entrarComGoogle(plano).catch(() => ({ ok: false as const, erro: "Sem conexão com o servidor. Tente de novo." }));
+    const r = await entrarComGoogle().catch(() => ({ ok: false as const, erro: "Sem conexão com o servidor. Tente de novo." }));
     if (r.ok) {
       window.location.assign(r.url);
       return;

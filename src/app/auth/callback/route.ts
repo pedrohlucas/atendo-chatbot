@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { negocioDoUsuario } from "@/db/painel";
-import { DEMO_COOKIE, PLANO_COOKIE } from "@/lib/supabase/config";
+import { DEMO_COOKIE } from "@/lib/supabase/config";
 import { supabaseServer } from "@/lib/supabase/server";
 
 // Destino do link que o Supabase manda por e-mail (confirmar conta, trocar
@@ -23,15 +23,11 @@ export async function GET(request: NextRequest) {
 
   if (!ok) return NextResponse.redirect(new URL("/login?erro=link", origin));
 
-  // Conta nova pelo Google: o negócio nasce aqui, com o plano escolhido na landing.
-  const plano = request.cookies.get(PLANO_COOKIE)?.value;
+  // Conta nova pelo Google: o negócio nasce aqui.
   const { data } = await supabase.auth.getUser();
-  if (data.user) {
-    await negocioDoUsuario(data.user, plano === "profissional" ? "profissional" : "essencial").catch((e) => console.error("[callback]", e));
-  }
+  if (data.user) await negocioDoUsuario(data.user).catch((e) => console.error("[callback]", e));
 
   const resposta = NextResponse.redirect(new URL(next, origin));
-  resposta.cookies.delete(PLANO_COOKIE);
   resposta.cookies.delete(DEMO_COOKIE);
   return resposta;
 }

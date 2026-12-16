@@ -8,7 +8,7 @@ import type { AuthError, User } from "@supabase/supabase-js";
 import { db } from "@/db";
 import { negocios } from "@/db/schema";
 import { dadosDoPainel, negocioDoUsuario, type DadosPainel } from "@/db/painel";
-import { DEMO_COOKIE, PLANO_COOKIE, supabaseConfigurado } from "@/lib/supabase/config";
+import { DEMO_COOKIE, supabaseConfigurado } from "@/lib/supabase/config";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { Account, KnowledgeBase } from "@/lib/types";
 
@@ -64,7 +64,6 @@ async function carregar(user: User): Promise<ContaServidor> {
   return {
     name: meta.name ?? "",
     email: user.email ?? "",
-    plan: negocio.plano,
     businessName: negocio.nome,
     painel: await dadosDoPainel(negocio),
   };
@@ -82,7 +81,6 @@ export async function criarConta(input: {
   email: string;
   password: string;
   businessName: string;
-  plan?: string;
   knowledge?: KnowledgeBase;
 }): Promise<{ ok: true; conta: ContaServidor } | { ok: true; confirmar: true } | Falha> {
   if (!supabaseConfigurado) return SEM_SUPABASE;
@@ -114,8 +112,6 @@ export async function criarConta(input: {
     .values({
       donoId: data.user.id,
       nome: businessName,
-      // Plano escolhido na landing (?plano=...). Ainda sem cobrança: é só a escolha.
-      plano: input.plan === "profissional" ? "profissional" : "essencial",
       conhecimento: input.knowledge ? { ...input.knowledge, businessName } : null,
     })
     .onConflictDoNothing();
@@ -187,9 +183,8 @@ export async function definirNovaSenha(password: string): Promise<{ ok: true; co
 
 // ---- Entrar com Google -------------------------------------------------------
 
-// Devolve o endereço do Google para onde o navegador deve ir. O plano escolhido
-// na landing vai num cookie curto e é usado quando a conta nasce no retorno.
-export async function entrarComGoogle(plan?: string): Promise<{ ok: true; url: string } | Falha> {
+// Devolve o endereço do Google para onde o navegador deve ir.
+export async function entrarComGoogle(): Promise<{ ok: true; url: string } | Falha> {
   if (!supabaseConfigurado) return SEM_SUPABASE;
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.signInWithOAuth({
@@ -199,9 +194,6 @@ export async function entrarComGoogle(plan?: string): Promise<{ ok: true; url: s
   if (error || !data.url) {
     console.error("[google]", error?.code, error?.message);
     return { ok: false, erro: "O login com Google não está disponível agora. Entre com e-mail e senha." };
-  }
-  if (plan === "profissional" || plan === "essencial") {
-    (await cookies()).set(PLANO_COOKIE, plan, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 15 });
   }
   return { ok: true, url: data.url };
 }

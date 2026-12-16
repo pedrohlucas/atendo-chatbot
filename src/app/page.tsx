@@ -3,26 +3,10 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { ComoFunciona } from "@/components/site/como-funciona";
 import { QuickSetupForm } from "@/components/site/quick-setup-form";
 import { SegmentExamples } from "@/components/site/segment-examples";
-import { BRAND } from "@/lib/brand";
+import { BRAND, PLANO } from "@/lib/brand";
 
 // Landing page. Mesma identidade do painel ("mesa da recepção"): quem compra
 // reconhece o produto ao entrar nele.
-
-const PLANS = [
-  {
-    name: "Essencial",
-    price: "197",
-    for: "Para quem está começando a atender pelo WhatsApp.",
-    items: ["1 número de WhatsApp", "Até 500 conversas por mês", "Agenda no painel", "Relatórios de atendimento"],
-  },
-  {
-    name: "Profissional",
-    price: "347",
-    for: "Para quem tem agenda cheia e muita mensagem.",
-    items: ["1 número de WhatsApp", "Conversas ilimitadas", "Integração com Google Agenda", "Suporte prioritário"],
-    featured: true,
-  },
-];
 
 const FAQ = [
   {
@@ -65,7 +49,7 @@ export default function LandingPage() {
           <nav aria-label="Seções" className="hidden flex-1 gap-6 text-[0.9375rem] md:flex">
             <a href="#como-funciona" className="hover:text-brand-700">Como funciona</a>
             <a href="#montar" className="hover:text-brand-700">Montar a assistente</a>
-            <a href="#planos" className="hover:text-brand-700">Planos</a>
+            <a href="#preco" className="hover:text-brand-700">Preço</a>
             <a href="#duvidas" className="hover:text-brand-700">Dúvidas</a>
           </nav>
           <div className="ml-auto flex items-center gap-2">
@@ -96,7 +80,7 @@ export default function LandingPage() {
                 Ver o painel de exemplo
               </Link>
             </div>
-            <p className="mt-4 text-sm text-grafite-2">Leva uns 2 minutos. Nada é cobrado antes de você escolher o plano.</p>
+            <p className="mt-4 text-sm text-grafite-2">Leva uns 2 minutos. Nada é cobrado para criar a conta.</p>
           </div>
           {/* Espaço do celular: ele nasce aqui e desce até "Como funciona" com a rolagem. */}
           <div
@@ -134,40 +118,29 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Planos */}
-        <section id="planos" aria-labelledby="planos-titulo" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-20 sm:px-8">
-          <h2 id="planos-titulo" className="text-balance text-[2rem] font-extrabold leading-tight tracking-[-0.02em]">Planos</h2>
-          <p className="mt-4 text-grafite-2">Sem fidelidade e sem taxa de instalação.</p>
-          <div className="mt-10 grid max-w-4xl gap-6 md:grid-cols-2">
-            {PLANS.map((p) => (
-              <div
-                key={p.name}
-                className={p.featured ? "rounded-[10px] border-2 border-brand-600 bg-folha p-7" : "rounded-[10px] border border-pauta bg-folha p-7"}
-              >
-                <h3 className="text-xl font-extrabold">{p.name}</h3>
-                <p className="mt-1 text-grafite-2">{p.for}</p>
-                <p className="mt-6 flex items-baseline gap-1">
-                  <span className="text-grafite-2">R$</span>
-                  <span className="text-[2.75rem] font-extrabold leading-none tracking-[-0.02em] text-brand-700">{p.price}</span>
-                  <span className="text-grafite-2">por mês</span>
-                </p>
-                <ul className="mt-6 divide-y divide-pauta border-y border-pauta">
-                  {p.items.map((it) => (
-                    <li key={it} className="py-2.5">{it}</li>
-                  ))}
-                </ul>
-                <Link
-                  href={`/cadastro?plano=${p.name.toLowerCase()}`}
-                  className={
-                    p.featured
-                      ? "mt-7 inline-flex h-11 w-full items-center justify-center rounded-md bg-brand-600 font-bold text-white transition-colors hover:bg-brand-500"
-                      : "mt-7 inline-flex h-11 w-full items-center justify-center rounded-md border border-pauta font-bold text-brand-700 transition-colors hover:border-brand-200 hover:bg-brand-50"
-                  }
-                >
-                  Assinar o {p.name}
-                </Link>
-              </div>
-            ))}
+        {/* Preço: um plano só, com tudo */}
+        <section id="preco" aria-labelledby="preco-titulo" className="mx-auto grid max-w-6xl scroll-mt-20 gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[0.75fr_1.25fr]">
+          <div>
+            <h2 id="preco-titulo" className="text-balance text-[2rem] font-extrabold leading-tight tracking-[-0.02em]">Um preço, tudo incluído</h2>
+            <p className="mt-4 max-w-[38ch] text-pretty text-grafite-2">Sem fidelidade, sem taxa de instalação e sem plano escondido. Cancela quando quiser.</p>
+          </div>
+          <div className="max-w-md rounded-[10px] border-2 border-brand-600 bg-folha p-7">
+            <p className="flex items-baseline gap-1">
+              <span className="text-grafite-2">R$</span>
+              <span className="text-[3.25rem] font-extrabold leading-none tracking-[-0.02em] text-brand-700">{PLANO.preco}</span>
+              <span className="text-grafite-2">por mês</span>
+            </p>
+            <ul className="mt-6 divide-y divide-pauta border-y border-pauta">
+              {PLANO.itens.map((it) => (
+                <li key={it} className="py-2.5">{it}</li>
+              ))}
+            </ul>
+            <Link
+              href="/cadastro"
+              className="mt-7 inline-flex h-11 w-full items-center justify-center rounded-md bg-brand-600 font-bold text-white transition-colors hover:bg-brand-500"
+            >
+              Criar minha conta
+            </Link>
           </div>
         </section>
 
