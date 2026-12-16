@@ -27,14 +27,15 @@ export async function meuNegocio(): Promise<{ user: User; negocio: Negocio } | n
   return { user: data.user, negocio };
 }
 
-// Lê o negócio do usuário; se faltar (conta criada fora do site), cria.
-export async function negocioDoUsuario(user: User): Promise<Negocio> {
+// Lê o negócio do usuário; se faltar (conta criada pelo Google ou fora do
+// site), cria, com o plano escolhido na landing quando houver.
+export async function negocioDoUsuario(user: User, plano?: "essencial" | "profissional"): Promise<Negocio> {
   const [atual] = await db().select().from(negocios).where(eq(negocios.donoId, user.id)).limit(1);
   if (atual) return atual;
   const meta = user.user_metadata as { businessName?: string };
   await db()
     .insert(negocios)
-    .values({ donoId: user.id, nome: meta.businessName || "Meu negócio" })
+    .values({ donoId: user.id, nome: meta.businessName || "Meu negócio", plano: plano ?? "essencial" })
     .onConflictDoNothing();
   const [criado] = await db().select().from(negocios).where(eq(negocios.donoId, user.id)).limit(1);
   return criado;

@@ -9,3 +9,6 @@ export const supabaseConfigurado = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
 // Cookie do modo "clínica de exemplo", que não precisa de conta.
 export const DEMO_COOKIE = "atenddo-demo";
+
+// Plano escolhido na landing por quem cria a conta com o Google (vive 15 minutos).
+export const PLANO_COOKIE = "atenddo-plano";

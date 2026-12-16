@@ -8,6 +8,7 @@ import { BRAND } from "@/lib/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Sidebar } from "@/components/painel/sidebar";
 import { minhaConta } from "@/lib/acoes-conta";
+import { clearDraft, draftToKnowledge, loadDraft } from "@/lib/onboarding-draft";
 import { usePanel, useHydrated } from "@/lib/store";
 
 export function PanelShell({ children }: { children: React.ReactNode }) {
@@ -43,6 +44,18 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (hydrated && mode === "conta") void reload();
   }, [hydrated, mode, reload]);
+
+  // Conta criada pelo Google depois do mini-formulário da landing: o que a
+  // pessoa preencheu lá vira a base de conhecimento, se ainda estiver vazia.
+  const knowledgeVazia = usePanel((s) => s.knowledge.updatedAt === null);
+  const saveKnowledge = usePanel((s) => s.saveKnowledge);
+  useEffect(() => {
+    if (!hydrated || mode !== "conta" || !knowledgeVazia) return;
+    const draft = loadDraft();
+    if (!draft) return;
+    clearDraft();
+    saveKnowledge(draftToKnowledge(draft));
+  }, [hydrated, mode, knowledgeVazia, saveKnowledge]);
 
   const ready = hydrated && !!session;
 

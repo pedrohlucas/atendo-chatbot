@@ -8,7 +8,7 @@ import type { AuthError, User } from "@supabase/supabase-js";
 import { db } from "@/db";
 import { negocios } from "@/db/schema";
 import { dadosDoPainel, negocioDoUsuario, type DadosPainel } from "@/db/painel";
-import { DEMO_COOKIE, supabaseConfigurado } from "@/lib/supabase/config";
+import { DEMO_COOKIE, PLANO_COOKIE, supabaseConfigurado } from "@/lib/supabase/config";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { Account, KnowledgeBase } from "@/lib/types";
 
@@ -31,6 +31,8 @@ function traduz(e: AuthError): string {
     case "user_already_exists":
     case "email_exists":
       return "Já existe uma conta com esse e-mail. Entre com a sua senha.";
+    case "same_password":
+      return "A senha nova precisa ser diferente da atual.";
     case "weak_password":
       return "Essa senha é fraca. Use pelo menos 8 caracteres, misturando letras e números.";
     case "email_address_invalid":
@@ -151,4 +153,55 @@ export async function atualizarNome(name: string): Promise<{ ok: true } | Falha>
   if (!data.user) return { ok: true }; // clínica de exemplo: fica só no navegador
   const { error } = await supabase.auth.updateUser({ data: { name: name.trim().slice(0, 120) } });
   return error ? { ok: false, erro: traduz(error) } : { ok: true };
+}
+
+// ---- Esqueci minha senha -----------------------------------------------------
+
+// Manda o link para criar uma senha nova. A resposta é sempre a mesma, exista
+// ou não a conta, para ninguém usar esta tela para descobrir e-mails cadastrados.
+export async function pedirNovaSenha(email: string): Promise<{ ok: true } | Falha> {
+  if (!supabaseConfigurado) return SEM_SUPABASE;
+  const limpo = email.trim().toLowerCase();
+  if (!limpo.includes("@")) return { ok: false, erro: "Esse e-mail não parece válido. Confira se está digitado certo." };
+  const supabase = await supabaseServer();
+  const { error } = await supabase.auth.resetPasswordForEmail(limpo, {
+    redirectTo: `${await origem()}/auth/callback?next=/nova-senha`,
+  });
+  if (error?.code === "over_email_send_rate_limit" || error?.code === "over_request_rate_limit") return { ok: false, erro: traduz(error) };
+  if (error) console.error("[senha]", error.code, error.message);
+  return { ok: true };
+}
+
+// Grava a senha nova de quem chegou pelo link do e-mail (o link já abriu a sessão).
+export async function definirNovaSenha(password: string): Promise<{ ok: true; conta: ContaServidor } | Falha> {
+  if (!supabaseConfigurado) return SEM_SUPABASE;
+  if (password.length < 8) return { ok: false, erro: "A senha precisa de pelo menos 8 caracteres." };
+  const supabase = await supabaseServer();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return { ok: false, erro: "Esse link expirou ou já foi usado. Peça um link novo." };
+  const { data: atualizado, error } = await supabase.auth.updateUser({ password });
+  if (error || !atualizado.user) return { ok: false, erro: error ? traduz(error) : "Não foi possível concluir agora. Tente de novo em instantes." };
+  await saiDoExemplo();
+  return { ok: true, conta: await carregar(atualizado.user) };
+}
+
+// ---- Entrar com Google -------------------------------------------------------
+
+// Devolve o endereço do Google para onde o navegador deve ir. O plano escolhido
+// na landing vai num cookie curto e é usado quando a conta nasce no retorno.
+export async function entrarComGoogle(plan?: string): Promise<{ ok: true; url: string } | Falha> {
+  if (!supabaseConfigurado) return SEM_SUPABASE;
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${await origem()}/auth/callback?next=/painel`, skipBrowserRedirect: true },
+  });
+  if (error || !data.url) {
+    console.error("[google]", error?.code, error?.message);
+    return { ok: false, erro: "O login com Google não está disponível agora. Entre com e-mail e senha." };
+  }
+  if (plan === "profissional" || plan === "essencial") {
+    (await cookies()).set(PLANO_COOKIE, plan, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 15 });
+  }
+  return { ok: true, url: data.url };
 }
