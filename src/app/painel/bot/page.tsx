@@ -183,26 +183,79 @@ function TagList({ label, items, onChange, placeholder, color }: { label: string
   );
 }
 
-type PreviewMsg = { from: "cliente" | "bot"; text: string };
+type PreviewMsg = { from: "cliente" | "bot" | "aviso"; text: string };
 
 function ChatPreview({ persona }: { persona: BotPersona }) {
   const knowledge = usePanel((s) => s.knowledge);
+  const conta = usePanel((s) => s.mode) === "conta";
   const [msgs, setMsgs] = useState<PreviewMsg[]>([]);
   const [text, setText] = useState("");
+  const [answering, setAnswering] = useState(false);
+  // Sem IA configurada no servidor (ou na clínica de exemplo), usa a prévia com regras.
+  const [rules, setRules] = useState(!conta);
+  const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [msgs]);
 
-  function send(e: React.FormEvent) {
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  function restart() {
+    abortRef.current?.abort();
+    setAnswering(false);
+    setMsgs([]);
+  }
+
+  async function send(e: React.FormEvent) {
     e.preventDefault();
     const t = text.trim();
-    if (!t) return;
-    const reply = previewReply(t, knowledge, persona, msgs.length === 0);
-    setMsgs((m) => [...m, { from: "cliente", text: t }, { from: "bot", text: reply }]);
+    if (!t || answering) return;
+    const history: PreviewMsg[] = [...msgs, { from: "cliente", text: t }];
     setText("");
+    if (rules) {
+      setMsgs([...history, { from: "bot", text: previewReply(t, knowledge, persona, msgs.length === 0) }]);
+      return;
+    }
+
+    setMsgs(history);
+    setAnswering(true);
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    try {
+      const res = await fetch("/api/assistente/teste", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ persona, mensagens: history }),
+        signal: ctrl.signal,
+      });
+      if (res.status === 503) {
+        setRules(true);
+        setMsgs([...history, { from: "bot", text: previewReply(t, knowledge, persona, msgs.length === 0) }]);
+        return;
+      }
+      if (!res.ok || !res.body) {
+        setMsgs([...history, { from: "aviso", text: (await res.text()) || "A assistente não respondeu agora. Tente de novo." }]);
+        return;
+      }
+      // A resposta chega aos pedaços: a bolha cresce enquanto a assistente escreve.
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let reply = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        reply += value;
+        setMsgs([...history, { from: "bot", text: reply }]);
+      }
+    } catch {
+      if (!ctrl.signal.aborted) setMsgs([...history, { from: "aviso", text: "Sem conexão com o servidor. Confira a internet e tente de novo." }]);
+    } finally {
+      if (abortRef.current === ctrl) setAnswering(false);
+    }
   }
+
+  const waiting = answering && msgs.at(-1)?.from === "cliente";
 
   const suggestions = ["Oi, quanto custa?", "Qual o horário de vocês?", "Quero agendar", "Quero falar com uma pessoa"];
 
@@ -212,9 +265,9 @@ function ChatPreview({ persona }: { persona: BotPersona }) {
         <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-lg">{persona.avatar}</div>
         <div className="flex-1">
           <p className="text-sm font-semibold">{persona.name || "Assistente"}</p>
-          <p className="text-xs opacity-80">Simulação para testar</p>
+          <p className="text-xs opacity-80">{answering ? "digitando…" : "Conversa de teste"}</p>
         </div>
-        <button onClick={() => setMsgs([])} title="Recomeçar" aria-label="Recomeçar teste" className="rounded p-1 hover:bg-white/10">
+        <button onClick={restart} title="Recomeçar" aria-label="Recomeçar teste" className="rounded p-1 hover:bg-white/10">
           <RotateCcw className="h-4 w-4" />
         </button>
       </div>
@@ -223,6 +276,7 @@ function ChatPreview({ persona }: { persona: BotPersona }) {
         {msgs.map((m, i) => (
           <Bubble key={i} {...m} />
         ))}
+        {waiting && <Typing />}
         {msgs.length === 0 && (
           <div className="flex flex-wrap gap-1.5 pt-2">
             {suggestions.map((s) => (
@@ -236,16 +290,35 @@ function ChatPreview({ persona }: { persona: BotPersona }) {
       </div>
       <form onSubmit={send} className="flex gap-2 border-t border-slate-200 p-3">
         <Input aria-label="Mensagem de teste" autoComplete="off" placeholder="Escreva como se fosse um cliente…" value={text} onChange={(e) => setText(e.target.value)} />
-        <Button type="submit" aria-label="Enviar" className="px-3"><Send className="h-4 w-4" /></Button>
+        <Button type="submit" aria-label="Enviar" className="px-3" disabled={answering}><Send className="h-4 w-4" /></Button>
       </form>
       <p className="border-t border-slate-100 bg-slate-50 px-4 py-2 text-[11px] text-slate-500">
-        Prévia com regras simples. As respostas reais usarão IA com a sua base de conhecimento.
+        {rules
+          ? conta
+            ? "Prévia com regras simples: a IA ainda não está ligada no servidor."
+            : "Prévia com regras simples. Na sua conta, quem responde é a assistente de verdade."
+          : "Responde com a IA, usando as informações do negócio que estão salvas e o jeito de falar desta tela."}
       </p>
     </Card>
   );
 }
 
+function Typing() {
+  return (
+    <div className="flex justify-start" aria-label="A assistente está escrevendo">
+      <p className="flex gap-1 rounded-lg bg-chat-entrada px-3 py-3 shadow-sm">
+        {[0, 150, 300].map((d) => (
+          <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 motion-reduce:animate-none" style={{ animationDelay: `${d}ms` }} />
+        ))}
+      </p>
+    </div>
+  );
+}
+
 function Bubble({ from, text }: PreviewMsg) {
+  if (from === "aviso") {
+    return <p role="alert" className="mx-auto max-w-[90%] rounded-md bg-red-50 px-3 py-2 text-center text-xs text-red-800">{text}</p>;
+  }
   return (
     <div className={cn("flex", from === "cliente" ? "justify-end" : "justify-start")}>
       <p
