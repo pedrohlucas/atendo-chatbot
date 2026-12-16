@@ -252,6 +252,8 @@ function ChatPreview({ persona }: { persona: BotPersona }) {
       if (!ctrl.signal.aborted) setMsgs([...history, { from: "aviso", text: "Sem conexão com o servidor. Confira a internet e tente de novo." }]);
     } finally {
       if (abortRef.current === ctrl) setAnswering(false);
+      // A assistente pode ter marcado, remarcado ou cancelado: traz a agenda atualizada.
+      void usePanel.getState().reload();
     }
   }
 
