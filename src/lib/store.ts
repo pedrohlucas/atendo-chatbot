@@ -26,6 +26,7 @@ import {
   buildDemoAppointments,
   buildDemoConversations,
 } from "./mock-data";
+import { PERSONA_PADRAO } from "./persona-padrao";
 import { uid } from "./utils";
 import type { ContaServidor } from "./acoes-conta";
 import type { DadosPainel } from "@/db/painel";
@@ -42,18 +43,7 @@ import {
   salvarPersona,
 } from "./acoes-painel";
 
-const EMPTY_PERSONA: BotPersona = {
-  name: "Assistente",
-  avatar: "🤖",
-  color: "#059669",
-  tone: "amigavel",
-  greeting: "Olá! Como posso ajudar?",
-  useEmojis: true,
-  allowedTopics: ["Preços e serviços", "Horários de funcionamento", "Agendamentos"],
-  forbiddenTopics: [],
-  handoffRule: "Quando o cliente pedir para falar com uma pessoa.",
-  updatedAt: null,
-};
+const EMPTY_PERSONA = PERSONA_PADRAO;
 
 const NO_INTEGRATIONS: Integrations = {
   whatsapp: { connected: false, number: null },

@@ -7,6 +7,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { agendamentos, conversas, mensagens, negocios } from "@/db/schema";
 import { dadosDoPainel, meuNegocio, type DadosPainel } from "@/db/painel";
+import { enviarTexto, foraDaJanela } from "@/lib/whatsapp/api";
 import { buildDemoAppointments, buildDemoConversations, lastAt } from "@/lib/mock-data";
 import type {
   Appointment,
@@ -103,13 +104,28 @@ export async function enviarMensagemDaEquipe(conversaId: string, msg: { id: stri
   if (!UUID.test(conversaId) || !UUID.test(msg.id) || !corpo) return { ok: false, erro: FALHOU };
   return comNegocio(async (id) => {
     const [conv] = await db()
-      .select({ id: conversas.id })
+      .select({ id: conversas.id, waId: conversas.waId, numeroId: negocios.whatsappNumeroId })
       .from(conversas)
+      .innerJoin(negocios, eq(negocios.id, conversas.negocioId))
       .where(and(eq(conversas.id, conversaId), eq(conversas.negocioId, id)))
       .limit(1);
     if (!conv) return { ok: false, erro: "Essa conversa não existe mais." };
-    // A mensagem chega ao cliente pelo WhatsApp na etapa do motor; por ora, fica registrada.
-    await db().insert(mensagens).values({ id: msg.id, conversaId, autor: "atendente", texto: corpo });
+    // Conversa que veio do WhatsApp: a resposta vai para o cliente de verdade.
+    let externoId: string | null = null;
+    if (conv.waId && conv.numeroId) {
+      const envio = await enviarTexto(conv.numeroId, conv.waId, corpo);
+      if (!envio.ok) {
+        console.error("[whatsapp] resposta da equipe", envio.erro);
+        return {
+          ok: false,
+          erro: foraDaJanela(envio.codigo)
+            ? "O cliente não escreve há mais de 24 horas, e o WhatsApp só deixa responder dentro desse prazo. A mensagem não foi enviada."
+            : "O WhatsApp não aceitou a mensagem agora. Ela não foi enviada; tente de novo.",
+        };
+      }
+      externoId = envio.id;
+    }
+    await db().insert(mensagens).values({ id: msg.id, conversaId, autor: "atendente", texto: corpo, externoId });
     await db().update(conversas).set({ status: "humano", atualizadoEm: new Date() }).where(eq(conversas.id, conversaId));
   });
 }
@@ -193,5 +209,36 @@ export async function criarExemplos(): Promise<Resultado> {
         })),
       );
     });
+  });
+}
+
+// ---- WhatsApp ----------------------------------------------------------------
+
+// Liga o número do WhatsApp (pelo ID que aparece no painel da Meta, em
+// WhatsApp > Configuração da API) a este negócio.
+export async function conectarWhatsapp(numeroId: string, numero: string): Promise<Resultado> {
+  const id = numeroId.trim();
+  if (!/^\d{6,20}$/.test(id)) return { ok: false, erro: "O ID do número tem só dígitos. Copie do painel da Meta, em WhatsApp > Configuração da API." };
+  const exibicao = texto(numero, 40).trim();
+  return comNegocio(async (negocioId) => {
+    const [outro] = await db().select({ id: negocios.id }).from(negocios).where(eq(negocios.whatsappNumeroId, id)).limit(1);
+    if (outro && outro.id !== negocioId) return { ok: false, erro: "Esse número já está ligado a outra conta." };
+    const [atual] = await db().select({ integracoes: negocios.integracoes }).from(negocios).where(eq(negocios.id, negocioId)).limit(1);
+    const integracoes: Integrations = {
+      googleCalendar: atual?.integracoes?.googleCalendar ?? { connected: false, email: null },
+      whatsapp: { connected: true, number: exibicao || id },
+    };
+    await db().update(negocios).set({ whatsappNumeroId: id, integracoes, atualizadoEm: new Date() }).where(eq(negocios.id, negocioId));
+  });
+}
+
+export async function desconectarWhatsapp(): Promise<Resultado> {
+  return comNegocio(async (negocioId) => {
+    const [atual] = await db().select({ integracoes: negocios.integracoes }).from(negocios).where(eq(negocios.id, negocioId)).limit(1);
+    const integracoes: Integrations = {
+      googleCalendar: atual?.integracoes?.googleCalendar ?? { connected: false, email: null },
+      whatsapp: { connected: false, number: null },
+    };
+    await db().update(negocios).set({ whatsappNumeroId: null, integracoes, atualizadoEm: new Date() }).where(eq(negocios.id, negocioId));
   });
 }

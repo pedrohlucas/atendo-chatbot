@@ -49,6 +49,12 @@ export const FERRAMENTAS: Anthropic.Tool[] = [
     input_schema: objeto({ codigo: texto("Código do horário, que veio de horarios_do_cliente."), data: DATA, hora: HORA }),
   },
   {
+    name: "chamar_equipe",
+    description:
+      "Passa a conversa para uma pessoa da equipe. Use quando a regra de passar para a equipe se aplicar, quando o cliente pedir uma pessoa, ou quando não souber resolver. Depois disso, avise o cliente que alguém da equipe vai continuar e não responda mais nada.",
+    input_schema: objeto({ motivo: texto("Em poucas palavras, por que a equipe precisa entrar.") }),
+  },
+  {
     name: "cancelar_horario",
     description: "Cancela um horário marcado. Use só quando o cliente pedir para cancelar e confirmar qual horário.",
     input_schema: objeto({ codigo: texto("Código do horário, que veio de horarios_do_cliente.") }),
@@ -64,7 +70,24 @@ function campos<K extends string>(input: unknown, nomes: readonly K[]): Record<K
   return o as Record<K, string>;
 }
 
-export async function executar(nome: string, input: unknown, negocioId: string, kb: KnowledgeBase): Promise<{ texto: string; erro?: boolean; mudouAgenda?: boolean }> {
+export interface ResultadoDaFerramenta {
+  texto: string;
+  erro?: boolean;
+  mudouAgenda?: boolean;
+  chamouEquipe?: boolean;
+}
+
+export interface Contexto {
+  negocioId: string;
+  kb: KnowledgeBase;
+  chamarEquipe?: (motivo: string) => Promise<void>;
+}
+
+export async function executar(
+  nome: string,
+  input: unknown,
+  { negocioId, kb, chamarEquipe }: Contexto,
+): Promise<ResultadoDaFerramenta> {
   const invalido = { texto: "Entrada inválida para a ferramenta. Confira os campos e tente de novo.", erro: true };
   switch (nome) {
     case "horarios_livres": {
@@ -92,6 +115,12 @@ export async function executar(nome: string, input: unknown, negocioId: string, 
       if (!c) return invalido;
       const r = await cancelarHorario(negocioId, c.codigo);
       return { texto: r, mudouAgenda: r.startsWith("Cancelado") };
+    }
+    case "chamar_equipe": {
+      const c = campos(input, ["motivo"] as const);
+      if (!c) return invalido;
+      if (chamarEquipe) await chamarEquipe(c.motivo.slice(0, 200));
+      return { texto: chamarEquipe ? "A equipe foi chamada e vai continuar a conversa." : "Conversa de teste: no WhatsApp, a equipe seria chamada agora.", chamouEquipe: true };
     }
     default:
       return { texto: `Ferramenta desconhecida: ${nome}.`, erro: true };

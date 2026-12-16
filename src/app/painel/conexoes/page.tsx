@@ -3,15 +3,32 @@
 import { useState } from "react";
 import { CalendarDays, CheckCircle2, MessageCircle, QrCode } from "lucide-react";
 import { Badge, Button, Card, ConfirmDialog, Field, Input, PageHeader } from "@/components/ui";
+import { conectarWhatsapp, desconectarWhatsapp } from "@/lib/acoes-painel";
 import { usePanel } from "@/lib/store";
 
-// As conexões reais (API oficial do WhatsApp e OAuth do Google) entram na fase
-// do motor. Aqui fica a interface pronta, com conexão simulada.
+// WhatsApp: numa conta de verdade, liga o número da API oficial da Meta pelo
+// ID dele; na clínica de exemplo, a conexão é simulada. O Google Agenda ainda
+// é simulado.
 
 export default function ConnectionsPage() {
-  const { integrations, setIntegration, knowledge, account } = usePanel();
+  const { integrations, setIntegration, knowledge, account, mode, reload } = usePanel();
+  const conta = mode === "conta";
   const [connecting, setConnecting] = useState(false);
   const [number, setNumber] = useState(knowledge.phone);
+  const [numeroId, setNumeroId] = useState("");
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+
+  async function ligar(e: React.FormEvent) {
+    e.preventDefault();
+    setSalvando(true);
+    setErro("");
+    const r = await conectarWhatsapp(numeroId, number).catch(() => ({ ok: false as const, erro: "Sem conexão com o servidor. Tente de novo." }));
+    setSalvando(false);
+    if (!r.ok) return setErro(r.erro);
+    setConnecting(false);
+    await reload();
+  }
   const [disconnecting, setDisconnecting] = useState<"whatsapp" | "googleCalendar" | null>(null);
 
   return (
@@ -36,6 +53,21 @@ export default function ConnectionsPage() {
                 <p className="text-sm text-slate-700">Número: <span className="font-medium">{integrations.whatsapp.number}</span></p>
                 <Button variant="danger" size="sm" onClick={() => setDisconnecting("whatsapp")}>Desconectar</Button>
               </div>
+            ) : connecting && conta ? (
+              <form className="space-y-4" onSubmit={ligar}>
+                <p className="text-sm text-grafite-2">
+                  No painel da Meta, abra o seu app e vá em WhatsApp, Configuração da API. Copie o número que aparece em
+                  &quot;ID do número de telefone&quot;.
+                </p>
+                <Field label="ID do número de telefone">
+                  <Input name="phone-number-id" inputMode="numeric" autoComplete="off" spellCheck={false} required placeholder="Ex.: 123456789012345" value={numeroId} onChange={(e) => setNumeroId(e.target.value)} />
+                </Field>
+                <p aria-live="polite" className="text-sm text-red-600">{erro}</p>
+                <div className="flex justify-end gap-2">
+                  <Button type="button" variant="ghost" onClick={() => setConnecting(false)}>Cancelar</Button>
+                  <Button type="submit" disabled={salvando}>{salvando ? "Ligando…" : "Ligar o número"}</Button>
+                </div>
+              </form>
             ) : connecting ? (
               <div className="flex flex-col items-center gap-3 text-center">
                 <div className="flex h-36 w-36 items-center justify-center rounded-lg border-2 border-dashed border-slate-300 text-slate-400"><QrCode className="h-16 w-16" /></div>
@@ -89,9 +121,12 @@ export default function ConnectionsPage() {
           description="A assistente para de responder seus clientes na hora. As conversas que já aconteceram continuam salvas."
           confirmLabel="Desconectar WhatsApp"
           onCancel={() => setDisconnecting(null)}
-          onConfirm={() => {
-            setIntegration("whatsapp", { connected: false, number: null });
+          onConfirm={async () => {
             setDisconnecting(null);
+            if (conta) {
+              await desconectarWhatsapp().catch(() => null);
+              await reload();
+            } else setIntegration("whatsapp", { connected: false, number: null });
           }}
         />
       )}

@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { authUsers } from "drizzle-orm/supabase";
 import type {
   Account,
@@ -32,11 +32,14 @@ export const negocios = pgTable("negocios", {
   conhecimento: jsonb("conhecimento").$type<KnowledgeBase>(),
   persona: jsonb("persona").$type<BotPersona>(),
   integracoes: jsonb("integracoes").$type<Integrations>(),
+  // ID do número na API do WhatsApp (Phone number ID). É por ele que uma
+  // mensagem que chega encontra o seu negócio.
+  whatsappNumeroId: text("whatsapp_numero_id").unique(),
   criadoEm: criadoEm(),
   atualizadoEm: atualizadoEm(),
 }).enableRLS();
 
-// Conversas do WhatsApp. Na etapa do WhatsApp, o motor grava aqui; o painel lê.
+// Conversas do WhatsApp: o webhook grava aqui; o painel lê.
 export const conversas = pgTable(
   "conversas",
   {
@@ -46,13 +49,15 @@ export const conversas = pgTable(
       .references(() => negocios.id, { onDelete: "cascade" }),
     contatoNome: text("contato_nome").notNull(),
     telefone: text("telefone").notNull(),
+    // Número do cliente como o WhatsApp manda (só dígitos, com país). Vazio nas de exemplo.
+    waId: text("wa_id"),
     status: text("status").$type<ConversationStatus>().notNull().default("bot"),
     naoLidas: integer("nao_lidas").notNull().default(0),
     etiquetas: text("etiquetas").array().notNull().default([]),
     criadoEm: criadoEm(),
     atualizadoEm: atualizadoEm(),
   },
-  (t) => [index("conversas_negocio_idx").on(t.negocioId, t.atualizadoEm)],
+  (t) => [index("conversas_negocio_idx").on(t.negocioId, t.atualizadoEm), index("conversas_wa_idx").on(t.negocioId, t.waId)],
 ).enableRLS();
 
 export const mensagens = pgTable(
@@ -64,9 +69,11 @@ export const mensagens = pgTable(
       .references(() => conversas.id, { onDelete: "cascade" }),
     autor: text("autor").$type<MessageAuthor>().notNull(),
     texto: text("texto").notNull(),
+    // ID da mensagem no WhatsApp: a Meta pode avisar a mesma mensagem mais de uma vez.
+    externoId: text("externo_id"),
     enviadaEm: timestamp("enviada_em", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("mensagens_conversa_idx").on(t.conversaId, t.enviadaEm)],
+  (t) => [index("mensagens_conversa_idx").on(t.conversaId, t.enviadaEm), uniqueIndex("mensagens_externo_idx").on(t.externoId)],
 ).enableRLS();
 
 export const agendamentos = pgTable(
