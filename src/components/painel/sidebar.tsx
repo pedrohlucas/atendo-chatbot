@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import { usePanel } from "@/lib/store";
+import { atendendo } from "@/lib/assinatura";
 import { sair } from "@/lib/acoes-conta";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -29,6 +30,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const businessName = usePanel((s) => s.knowledge.businessName);
   const persona = usePanel((s) => s.persona);
   const whatsapp = usePanel((s) => s.integrations.whatsapp);
+  const assinatura = usePanel((s) => s.assinatura);
+  const ativa = whatsapp.connected && atendendo(assinatura);
   const signOut = usePanel((s) => s.signOut);
 
   const groups: { title: string; items: Item[] }[] = [
@@ -76,8 +79,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           <span className="min-w-0">
             <span className="block truncate font-bold text-grafite">{persona.name}</span>
             <span className="flex items-center gap-1.5 text-xs text-grafite-2">
-              <span className={cn("h-2 w-2 rounded-full", whatsapp.connected ? "bg-emerald-500" : "bg-slate-300")} />
-              {whatsapp.connected ? "Atendendo no WhatsApp" : "Ainda não está atendendo"}
+              <span className={cn("h-2 w-2 rounded-full", ativa ? "bg-emerald-500" : "bg-slate-300")} />
+              {ativa ? "Atendendo no WhatsApp" : "Ainda não está atendendo"}
             </span>
           </span>
         </Link>

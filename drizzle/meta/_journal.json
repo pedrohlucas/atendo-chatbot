@@ -29,6 +29,13 @@
       "when": 1797468203364,
       "tag": "0003_google_agenda",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797469414643,
+      "tag": "0004_assinatura",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { and, eq, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { negocios } from "@/db/schema";
 import { meuNegocio } from "@/db/painel";
+import { TESTES_POR_DIA, atendendo, situacaoDaAssinatura } from "@/lib/assinatura";
 import { iaConfigurada, responder } from "@/lib/assistente/responder";
 import { emptyKnowledgeBase } from "@/lib/knowledge-schema";
 import type { BotPersona, KnowledgeBase } from "@/lib/types";
@@ -20,6 +24,18 @@ function dentroDoLimite(id: string) {
   recentes.push(agora);
   uso.set(id, recentes);
   return true;
+}
+
+// Sem teste nem assinatura, o chat de teste tem um teto por dia (horário de
+// Brasília). A conta é feita no banco, numa operação só, para valer entre abas.
+async function cabeMaisUmTeste(negocioId: string) {
+  const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const r = await db()
+    .update(negocios)
+    .set({ testesDia: hoje, testesNoDia: sql`case when ${negocios.testesDia} = ${hoje} then ${negocios.testesNoDia} + 1 else 1 end` })
+    .where(and(eq(negocios.id, negocioId), or(isNull(negocios.testesDia), ne(negocios.testesDia, hoje), lt(negocios.testesNoDia, TESTES_POR_DIA))))
+    .returning({ id: negocios.id });
+  return r.length > 0;
 }
 
 type PedidoDoChat = { persona?: Partial<BotPersona>; mensagens?: { from?: string; text?: string }[] };
@@ -59,6 +75,16 @@ export async function POST(request: Request) {
     texto: texto(m.text, 1500),
   }));
   if (conversa.at(-1)?.autor !== "cliente" || !conversa.at(-1)!.texto.trim()) return erro(400, "Escreva uma mensagem para testar.");
+
+  const assinatura = situacaoDaAssinatura(atual.negocio.testeAte, atual.negocio.assinaturaAte);
+  if (!atendendo(assinatura) && !(await cabeMaisUmTeste(atual.negocio.id))) {
+    return erro(
+      429,
+      assinatura.situacao === "vencida"
+        ? `Você chegou ao limite de ${TESTES_POR_DIA} mensagens de teste por dia. Amanhã libera de novo, ou assine para testar à vontade.`
+        : `Você chegou ao limite de ${TESTES_POR_DIA} mensagens de teste por dia. Amanhã libera de novo, ou comece o teste grátis de 7 dias para testar à vontade.`,
+    );
+  }
 
   const kb = (atual.negocio.conhecimento as KnowledgeBase | null) ?? { ...emptyKnowledgeBase(), businessName: atual.negocio.nome };
   const gen = responder({

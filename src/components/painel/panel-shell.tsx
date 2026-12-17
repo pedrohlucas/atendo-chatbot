@@ -7,6 +7,7 @@ import { Dialog } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Sidebar } from "@/components/painel/sidebar";
+import { AvisoAssinatura } from "@/components/painel/assinatura";
 import { minhaConta } from "@/lib/acoes-conta";
 import { clearDraft, draftToKnowledge, loadDraft } from "@/lib/onboarding-draft";
 import { usePanel, useHydrated } from "@/lib/store";
@@ -106,6 +107,7 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
             </div>
           )}
         </div>
+        {ready && <AvisoAssinatura />}
         <Suspense fallback={<Loading />}>
           <main id="conteudo" tabIndex={-1} key={ready ? "ready" : "boot"} hidden={!ready} className="mx-auto max-w-6xl px-4 py-8 outline-none sm:px-8">
             {children}

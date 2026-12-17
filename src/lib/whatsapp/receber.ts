@@ -8,6 +8,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { conversas, mensagens, negocios } from "@/db/schema";
 import { iaConfigurada, responderInteiro } from "@/lib/assistente/responder";
+import { atendendo, situacaoDaAssinatura } from "@/lib/assinatura";
 import { emptyKnowledgeBase } from "@/lib/knowledge-schema";
 import { PERSONA_PADRAO } from "@/lib/persona-padrao";
 import { enviarTexto, marcarComoLida } from "./api";
@@ -119,7 +120,8 @@ export async function processarMensagem({ numeroId, nome, msg }: MensagemParaPro
     .where(eq(conversas.id, conversa.id));
   void marcarComoLida(numeroId, msg.id);
 
-  if (status !== "bot" || !iaConfigurada()) return;
+  // Sem teste nem assinatura em dia, a mensagem fica no painel e a assistente não responde.
+  if (status !== "bot" || !iaConfigurada() || !atendendo(situacaoDaAssinatura(negocio.testeAte, negocio.assinaturaAte))) return;
 
   // Cliente que manda várias mensagens seguidas recebe uma resposta só: espera
   // um pouco e só responde se esta ainda for a última mensagem dele.

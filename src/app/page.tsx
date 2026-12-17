@@ -81,7 +81,7 @@ export default function LandingPage() {
                 Ver o painel de exemplo
               </Link>
             </div>
-            <p className="mt-4 text-sm text-grafite-2">Leva uns 2 minutos. Nada é cobrado para criar a conta.</p>
+            <p className="mt-4 text-sm text-grafite-2">Leva uns 2 minutos. Nada é cobrado para criar a conta, e você ainda tem 7 dias de teste grátis.</p>
           </div>
           {/* Espaço do celular: ele nasce aqui e desce até "Como funciona" com a rolagem. */}
           <div

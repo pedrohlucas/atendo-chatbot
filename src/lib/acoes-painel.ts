@@ -3,12 +3,13 @@
 // O que o painel grava no servidor. Cada ação confere quem está logado e só
 // mexe no negócio dessa pessoa: o id que vem do navegador nunca basta sozinho.
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { after } from "next/server";
 import { db } from "@/db";
 import { agendamentos, conversas, mensagens, negocios } from "@/db/schema";
 import { dadosDoPainel, meuNegocio, type DadosPainel } from "@/db/painel";
 import { enviarTexto, foraDaJanela } from "@/lib/whatsapp/api";
+import { DIAS_DE_TESTE, whatsappValido } from "@/lib/assinatura";
 import { apagarEventoDoHorario, desconectarGoogle, sincronizarHorario } from "@/lib/google/agenda";
 import { buildDemoAppointments, buildDemoConversations, lastAt } from "@/lib/mock-data";
 import type {
@@ -258,5 +259,27 @@ export async function desconectarWhatsapp(): Promise<Resultado> {
 export async function desconectarGoogleAgenda(): Promise<Resultado> {
   return comNegocio(async (negocioId) => {
     await desconectarGoogle(negocioId, true);
+  });
+}
+
+// ---- Teste grátis --------------------------------------------------------------
+// A assistente passa a atender no WhatsApp por 7 dias. Pede um e-mail e um
+// WhatsApp de contato; cada WhatsApp ganha um teste só.
+
+export async function comecarTeste(email: string, whatsapp: string): Promise<Resultado> {
+  const e = texto(email, 200).trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return { ok: false, erro: "Confira o e-mail." };
+  const w = whatsappValido(texto(whatsapp, 40));
+  if (!w) return { ok: false, erro: "Confira o WhatsApp: DDD e número, como (11) 91234-5678." };
+  return comNegocio(async (negocioId) => {
+    const [outro] = await db().select({ id: negocios.id }).from(negocios).where(eq(negocios.contatoWhatsapp, w)).limit(1);
+    if (outro && outro.id !== negocioId) return { ok: false, erro: "Esse WhatsApp já foi usado em outro teste grátis." };
+    const [feito] = await db()
+      .update(negocios)
+      .set({ contatoEmail: e, contatoWhatsapp: w, testeAte: new Date(Date.now() + DIAS_DE_TESTE * 864e5), atualizadoEm: new Date() })
+      // Só uma vez por conta: quem já testou ou já assinou não recomeça.
+      .where(and(eq(negocios.id, negocioId), isNull(negocios.testeAte), isNull(negocios.assinaturaAte)))
+      .returning({ id: negocios.id });
+    if (!feito) return { ok: false, erro: "O teste grátis desta conta já foi usado." };
   });
 }

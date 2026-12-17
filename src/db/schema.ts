@@ -39,6 +39,16 @@ export const negocios = pgTable("negocios", {
   // nunca sai do servidor. A agenda é a principal da conta Google; guardamos o e-mail dela.
   googleToken: text("google_token"),
   googleAgenda: text("google_agenda"),
+  // Assinatura (src/lib/assinatura.ts). A assistente só atende no WhatsApp
+  // durante o teste grátis ou com a assinatura paga em dia.
+  testeAte: timestamp("teste_ate", { withTimezone: true }),
+  assinaturaAte: timestamp("assinatura_ate", { withTimezone: true }),
+  // Contato deixado para liberar o teste. Um teste por WhatsApp.
+  contatoEmail: text("contato_email"),
+  contatoWhatsapp: text("contato_whatsapp").unique(),
+  // Mensagens do chat de teste no dia, para contas sem teste nem assinatura.
+  testesDia: text("testes_dia"),
+  testesNoDia: integer("testes_no_dia").notNull().default(0),
   criadoEm: criadoEm(),
   atualizadoEm: atualizadoEm(),
 }).enableRLS();

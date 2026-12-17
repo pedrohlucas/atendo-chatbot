@@ -30,6 +30,7 @@ import { PERSONA_PADRAO } from "./persona-padrao";
 import { uid } from "./utils";
 import type { ContaServidor } from "./acoes-conta";
 import type { DadosPainel } from "@/db/painel";
+import type { Assinatura } from "./assinatura";
 import {
   carregarPainel,
   criarExemplos,
@@ -50,6 +51,8 @@ const NO_INTEGRATIONS: Integrations = {
   googleCalendar: { connected: false, email: null },
 };
 
+const SEM_ASSINATURA: Assinatura = { situacao: "sem-teste", ate: null };
+
 type Resultado = { ok: true } | { ok: false; erro: string };
 
 interface PanelState {
@@ -62,6 +65,8 @@ interface PanelState {
   conversations: Conversation[];
   appointments: Appointment[];
   integrations: Integrations;
+  /** Teste grátis e assinatura (só conta; a clínica de exemplo fica sempre "ativa"). */
+  assinatura: Assinatura;
   /** Última falha ao gravar no servidor, para o aviso do painel. */
   syncError: string | null;
 
@@ -98,6 +103,7 @@ function fromServer(p: DadosPainel, businessName: string) {
       : { ...emptyKnowledgeBase(), businessName },
     persona: p.persona ?? EMPTY_PERSONA,
     integrations: p.integrations ?? NO_INTEGRATIONS,
+    assinatura: p.assinatura ?? SEM_ASSINATURA,
     conversations: p.conversations,
     appointments: p.appointments,
   };
@@ -128,6 +134,7 @@ export const usePanel = create<PanelState>()(
         conversations: [],
         appointments: [],
         integrations: NO_INTEGRATIONS,
+        assinatura: SEM_ASSINATURA,
         syncError: null,
 
         // Conta que veio do servidor depois do login: tudo vem do banco.
@@ -153,6 +160,7 @@ export const usePanel = create<PanelState>()(
               whatsapp: { connected: true, number: "(11) 98765-4321" },
               googleCalendar: { connected: false, email: null },
             },
+            assinatura: { situacao: "ativa", ate: null },
             syncError: null,
           }),
 
@@ -169,6 +177,7 @@ export const usePanel = create<PanelState>()(
                   conversations: [],
                   appointments: [],
                   integrations: NO_INTEGRATIONS,
+                  assinatura: SEM_ASSINATURA,
                   syncError: null,
                 }
               : { mode: null, session: null },

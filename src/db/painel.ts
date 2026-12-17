@@ -4,6 +4,7 @@ import type { User } from "@supabase/supabase-js";
 import { db } from "@/db";
 import { agendamentos, conversas, mensagens, negocios } from "@/db/schema";
 import { supabaseServer } from "@/lib/supabase/server";
+import { situacaoDaAssinatura, type Assinatura } from "@/lib/assinatura";
 import type { Appointment, BotPersona, Conversation, Integrations, KnowledgeBase } from "@/lib/types";
 
 // Tudo o que o painel mostra de uma conta, lido do banco de uma vez.
@@ -11,6 +12,7 @@ export interface DadosPainel {
   knowledge: KnowledgeBase | null; // null: ainda não preencheu nada
   persona: BotPersona | null;
   integrations: Integrations | null;
+  assinatura: Assinatura;
   conversations: Conversation[];
   appointments: Appointment[];
 }
@@ -62,6 +64,7 @@ export async function dadosDoPainel(negocio: Negocio): Promise<DadosPainel> {
   return {
     knowledge: negocio.conhecimento ?? null,
     persona: negocio.persona ?? null,
+    assinatura: situacaoDaAssinatura(negocio.testeAte, negocio.assinaturaAte),
     // O Google vem das colunas do token, não do JSON: o navegador não liga nem desliga sozinho.
     integrations: {
       whatsapp: negocio.integracoes?.whatsapp ?? { connected: false, number: null },
