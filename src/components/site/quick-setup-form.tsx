@@ -136,10 +136,10 @@ export function QuickSetupForm() {
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-4 border-t border-pauta pt-6">
-        <Button type="submit">Guardar e ver o preço</Button>
+        <Button type="submit">Guardar e continuar</Button>
         <p className="text-sm text-grafite-2" aria-live="polite">
           {saved ? (
-            <>Guardado neste navegador. Veja o preço abaixo ou <Link href="/cadastro" className="font-bold text-brand-700 hover:underline">crie a conta agora</Link>.</>
+            <>Guardado neste navegador. Consulte o valor abaixo ou <Link href="/cadastro" className="font-bold text-brand-700 hover:underline">crie a conta agora</Link>.</>
           ) : (
             "Nada é cobrado nesta etapa."
           )}

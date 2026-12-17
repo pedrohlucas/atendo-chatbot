@@ -62,7 +62,11 @@ export async function dadosDoPainel(negocio: Negocio): Promise<DadosPainel> {
   return {
     knowledge: negocio.conhecimento ?? null,
     persona: negocio.persona ?? null,
-    integrations: negocio.integracoes ?? null,
+    // O Google vem das colunas do token, não do JSON: o navegador não liga nem desliga sozinho.
+    integrations: {
+      whatsapp: negocio.integracoes?.whatsapp ?? { connected: false, number: null },
+      googleCalendar: { connected: Boolean(negocio.googleToken), email: negocio.googleAgenda },
+    },
     conversations: convs.map((c) => ({
       id: c.id,
       contactName: c.contatoNome,

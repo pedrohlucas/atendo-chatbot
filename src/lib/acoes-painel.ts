@@ -4,10 +4,12 @@
 // mexe no negócio dessa pessoa: o id que vem do navegador nunca basta sozinho.
 
 import { and, eq } from "drizzle-orm";
+import { after } from "next/server";
 import { db } from "@/db";
 import { agendamentos, conversas, mensagens, negocios } from "@/db/schema";
 import { dadosDoPainel, meuNegocio, type DadosPainel } from "@/db/painel";
 import { enviarTexto, foraDaJanela } from "@/lib/whatsapp/api";
+import { apagarEventoDoHorario, desconectarGoogle, sincronizarHorario } from "@/lib/google/agenda";
 import { buildDemoAppointments, buildDemoConversations, lastAt } from "@/lib/mock-data";
 import type {
   Appointment,
@@ -159,13 +161,20 @@ export async function salvarAgendamento(a: Appointment): Promise<Resultado> {
         set: { ...valores, atualizadoEm: new Date() },
         setWhere: eq(agendamentos.negocioId, id),
       });
+    // O Google Agenda acompanha depois da resposta, sem atrasar o painel.
+    after(() => sincronizarHorario(id, a.id));
   });
 }
 
 export async function removerAgendamento(agendamentoId: string): Promise<Resultado> {
   if (!UUID.test(agendamentoId)) return { ok: false, erro: FALHOU };
   return comNegocio(async (id) => {
-    await db().delete(agendamentos).where(and(eq(agendamentos.id, agendamentoId), eq(agendamentos.negocioId, id)));
+    const [apagado] = await db()
+      .delete(agendamentos)
+      .where(and(eq(agendamentos.id, agendamentoId), eq(agendamentos.negocioId, id)))
+      .returning({ googleEventoId: agendamentos.googleEventoId });
+    const evento = apagado?.googleEventoId;
+    if (evento) after(() => apagarEventoDoHorario(id, evento));
   });
 }
 
@@ -240,5 +249,14 @@ export async function desconectarWhatsapp(): Promise<Resultado> {
       whatsapp: { connected: false, number: null },
     };
     await db().update(negocios).set({ whatsappNumeroId: null, integracoes, atualizadoEm: new Date() }).where(eq(negocios.id, negocioId));
+  });
+}
+
+// ---- Google Agenda ---------------------------------------------------------------
+// Conectar é pelo navegador (/api/google/conectar), porque passa pela tela do Google.
+
+export async function desconectarGoogleAgenda(): Promise<Resultado> {
+  return comNegocio(async (negocioId) => {
+    await desconectarGoogle(negocioId, true);
   });
 }

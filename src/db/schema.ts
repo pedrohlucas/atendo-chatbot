@@ -35,6 +35,10 @@ export const negocios = pgTable("negocios", {
   // ID do número na API do WhatsApp (Phone number ID). É por ele que uma
   // mensagem que chega encontra o seu negócio.
   whatsappNumeroId: text("whatsapp_numero_id").unique(),
+  // Google Agenda: o refresh token vai cifrado (src/lib/google/cifra.ts) e
+  // nunca sai do servidor. A agenda é a principal da conta Google; guardamos o e-mail dela.
+  googleToken: text("google_token"),
+  googleAgenda: text("google_agenda"),
   criadoEm: criadoEm(),
   atualizadoEm: atualizadoEm(),
 }).enableRLS();
@@ -91,6 +95,8 @@ export const agendamentos = pgTable(
     status: text("status").$type<AppointmentStatus>().notNull().default("confirmado"),
     origem: text("origem").$type<"bot" | "manual">().notNull().default("manual"),
     observacoes: text("observacoes").notNull().default(""),
+    // Evento correspondente no Google Agenda, quando a conta está conectada.
+    googleEventoId: text("google_evento_id"),
     criadoEm: criadoEm(),
     atualizadoEm: atualizadoEm(),
   },

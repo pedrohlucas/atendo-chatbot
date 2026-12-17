@@ -1,14 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { CalendarDays, CheckCircle2, MessageCircle, QrCode } from "lucide-react";
 import { Badge, Button, Card, ConfirmDialog, Field, Input, PageHeader } from "@/components/ui";
-import { conectarWhatsapp, desconectarWhatsapp } from "@/lib/acoes-painel";
+import { conectarWhatsapp, desconectarGoogleAgenda, desconectarWhatsapp } from "@/lib/acoes-painel";
 import { usePanel } from "@/lib/store";
 
 // WhatsApp: numa conta de verdade, liga o número da API oficial da Meta pelo
-// ID dele; na clínica de exemplo, a conexão é simulada. O Google Agenda ainda
-// é simulado.
+// ID dele. Google Agenda: numa conta, conecta pela tela de permissão do
+// Google. Na clínica de exemplo, as duas conexões são simuladas.
+
+// Resultado da volta do Google (/api/google/callback manda ?google=...).
+const AVISOS_GOOGLE: Record<string, { ok: boolean; texto: string }> = {
+  ok: { ok: true, texto: "Google Agenda conectado. A assistente já confere seus compromissos antes de oferecer um horário." },
+  negado: { ok: false, texto: "A conexão foi cancelada na tela do Google. Nada foi conectado." },
+  "sem-permissao": { ok: false, texto: "Faltou a permissão da agenda. Conecte de novo e deixe marcada a caixa de ver e editar eventos." },
+  "sem-config": { ok: false, texto: "A conexão com o Google Agenda ainda não está disponível. Tente mais tarde." },
+  erro: { ok: false, texto: "Não foi possível conectar o Google Agenda. Tente de novo." },
+};
+
+function AvisoGoogle() {
+  const aviso = AVISOS_GOOGLE[useSearchParams().get("google") ?? ""];
+  if (!aviso) return null;
+  return (
+    <p role="status" className={aviso.ok ? "mb-4 rounded-[10px] border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800" : "mb-4 rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"}>
+      {aviso.texto}
+    </p>
+  );
+}
 
 export default function ConnectionsPage() {
   const { integrations, setIntegration, knowledge, account, mode, reload } = usePanel();
@@ -34,6 +54,9 @@ export default function ConnectionsPage() {
   return (
     <>
       <PageHeader title="Conexões" description="Onde a sua assistente atende e onde ela marca os horários." />
+      <Suspense>
+        <AvisoGoogle />
+      </Suspense>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="flex flex-col">
@@ -105,6 +128,19 @@ export default function ConnectionsPage() {
                 <p className="text-sm text-slate-700">Conta: <span className="font-medium">{integrations.googleCalendar.email}</span></p>
                 <Button variant="danger" size="sm" onClick={() => setDisconnecting("googleCalendar")}>Desconectar</Button>
               </div>
+            ) : conta ? (
+              <div className="space-y-4">
+                <p className="text-sm text-grafite-2">
+                  A assistente passa a evitar os horários em que você já tem compromisso no Google, e cada horário marcado
+                  vira um evento na sua agenda. Ela só mexe nos eventos que ela mesma criou.
+                </p>
+                <a
+                  href="/api/google/conectar"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-pauta bg-folha px-4 text-sm font-bold text-brand-700 transition-colors hover:border-brand-200 hover:bg-brand-50"
+                >
+                  Conectar Google Agenda
+                </a>
+              </div>
             ) : (
               <div className="flex items-center justify-between gap-4">
                 <p className="text-sm text-slate-500">Sem o Google Agenda, a assistente usa a agenda interna do painel.</p>
@@ -133,12 +169,15 @@ export default function ConnectionsPage() {
       {disconnecting === "googleCalendar" && (
         <ConfirmDialog
           title="Desconectar o Google Agenda?"
-          description="A assistente deixa de ver seus horários livres no Google e passa a usar só a agenda do painel."
+          description="A assistente deixa de ver seus compromissos no Google e passa a usar só a agenda do painel. Os eventos já criados continuam na sua agenda."
           confirmLabel="Desconectar Google Agenda"
           onCancel={() => setDisconnecting(null)}
-          onConfirm={() => {
-            setIntegration("googleCalendar", { connected: false, email: null });
+          onConfirm={async () => {
             setDisconnecting(null);
+            if (conta) {
+              await desconectarGoogleAgenda().catch(() => null);
+              await reload();
+            } else setIntegration("googleCalendar", { connected: false, email: null });
           }}
         />
       )}

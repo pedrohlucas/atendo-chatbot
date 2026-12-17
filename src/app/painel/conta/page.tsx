@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge, Button, Card, CardHeader, ConfirmDialog, Field, Input, PageHeader } from "@/components/ui";
 import { atualizarNome } from "@/lib/acoes-conta";
-import { PLANO } from "@/lib/brand";
+import { BRAND, PLANO } from "@/lib/brand";
 import { usePanel } from "@/lib/store";
 import type { Account } from "@/lib/types";
 
@@ -54,7 +54,7 @@ export default function AccountPage() {
           <CardHeader title="Assinatura" />
           <div className="flex items-center justify-between gap-4 p-5">
             <div>
-              <p className="flex items-center gap-2 font-medium text-slate-900">R$ {PLANO.preco} por mês <Badge color="green">ativo</Badge></p>
+              <p className="flex items-center gap-2 font-medium text-slate-900">Plano {BRAND.name} <Badge color="green">ativo</Badge></p>
               <p className="mt-1 text-sm text-slate-500">Tudo incluído: {PLANO.itens.map((i) => i.charAt(0).toLowerCase() + i.slice(1)).join(", ")}.</p>
             </div>
             <Button variant="secondary" disabled title="Em breve">Pagamento</Button>

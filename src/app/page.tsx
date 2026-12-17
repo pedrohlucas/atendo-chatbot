@@ -3,7 +3,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { ComoFunciona } from "@/components/site/como-funciona";
 import { QuickSetupForm } from "@/components/site/quick-setup-form";
 import { SegmentExamples } from "@/components/site/segment-examples";
-import { BRAND, PLANO } from "@/lib/brand";
+import { BRAND, PLANO, linkWhatsappVendas } from "@/lib/brand";
 
 // Landing page. Mesma identidade do painel ("mesa da recepção"): quem compra
 // reconhece o produto ao entrar nele.
@@ -32,6 +32,7 @@ const FAQ = [
 ];
 
 export default function LandingPage() {
+  const whatsapp = linkWhatsappVendas();
   return (
     <div className="bg-papel text-grafite">
       <a
@@ -118,29 +119,44 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Preço: um plano só, com tudo */}
+        {/* Preço: um plano só, com tudo. O valor sai na conversa pelo WhatsApp. */}
         <section id="preco" aria-labelledby="preco-titulo" className="mx-auto grid max-w-6xl scroll-mt-20 gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[0.75fr_1.25fr]">
           <div>
-            <h2 id="preco-titulo" className="text-balance text-[2rem] font-extrabold leading-tight tracking-[-0.02em]">Um preço, tudo incluído</h2>
-            <p className="mt-4 max-w-[38ch] text-pretty text-grafite-2">Sem fidelidade, sem taxa de instalação e sem plano escondido. Cancela quando quiser.</p>
+            <h2 id="preco-titulo" className="text-balance text-[2rem] font-extrabold leading-tight tracking-[-0.02em]">Um plano só, com tudo incluído</h2>
+            <p className="mt-4 max-w-[38ch] text-pretty text-grafite-2">
+              {whatsapp ? "Chame a gente no WhatsApp, conte como é o seu negócio e receba o valor." : "Tudo o que a assistente faz, num plano só."} Sem
+              fidelidade e sem taxa de instalação.
+            </p>
           </div>
           <div className="max-w-md rounded-[10px] border-2 border-brand-600 bg-folha p-7">
-            <p className="flex items-baseline gap-1">
-              <span className="text-grafite-2">R$</span>
-              <span className="text-[3.25rem] font-extrabold leading-none tracking-[-0.02em] text-brand-700">{PLANO.preco}</span>
-              <span className="text-grafite-2">por mês</span>
-            </p>
-            <ul className="mt-6 divide-y divide-pauta border-y border-pauta">
+            <p className="text-[1.0625rem] font-bold">O que vem no plano</p>
+            <ul className="mt-4 divide-y divide-pauta border-y border-pauta">
               {PLANO.itens.map((it) => (
                 <li key={it} className="py-2.5">{it}</li>
               ))}
             </ul>
-            <Link
-              href="/cadastro"
-              className="mt-7 inline-flex h-11 w-full items-center justify-center rounded-md bg-brand-600 font-bold text-white transition-colors hover:bg-brand-500"
-            >
-              Criar minha conta
-            </Link>
+            {whatsapp ? (
+              <>
+                <a
+                  href={whatsapp}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-7 inline-flex h-11 w-full items-center justify-center rounded-md bg-brand-600 font-bold text-white transition-colors hover:bg-brand-500"
+                >
+                  Consultar o valor no WhatsApp
+                </a>
+                <p className="mt-3 text-center text-sm text-grafite-2">
+                  Prefere começar já? <Link href="/cadastro" className="font-bold text-brand-700 hover:underline">Crie sua conta</Link>.
+                </p>
+              </>
+            ) : (
+              <Link
+                href="/cadastro"
+                className="mt-7 inline-flex h-11 w-full items-center justify-center rounded-md bg-brand-600 font-bold text-white transition-colors hover:bg-brand-500"
+              >
+                Criar minha conta
+              </Link>
+            )}
           </div>
         </section>
 

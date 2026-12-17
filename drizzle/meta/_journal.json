@@ -22,6 +22,13 @@
       "when": 1797384234587,
       "tag": "0002_whatsapp",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797468203364,
+      "tag": "0003_google_agenda",
+      "breakpoints": true
     }
   ]
 }

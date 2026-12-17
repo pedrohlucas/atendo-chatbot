@@ -255,7 +255,7 @@ export function ComoFunciona() {
                 A assistente entende a pergunta, consulta a sua agenda e responde do jeito que a sua equipe responderia.
               </p>
               <a href="#preco" className={cn(btnSecondary, "mt-5 max-[759px]:mt-3 max-[759px]:h-11")}>
-                Ver o preço
+                Consultar o valor
               </a>
             </div>
           </div>
