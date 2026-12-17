@@ -9,7 +9,17 @@ import { db } from "@/db";
 import { agendamentos, conversas, mensagens, negocios } from "@/db/schema";
 import { dadosDoPainel, meuNegocio, type DadosPainel } from "@/db/painel";
 import { enviarTexto, foraDaJanela } from "@/lib/whatsapp/api";
-import { DIAS_DE_TESTE, whatsappValido } from "@/lib/assinatura";
+import { DIAS_DE_TESTE, cpfCnpjValido, situacaoDaAssinatura, whatsappValido } from "@/lib/assinatura";
+import { BRAND, PLANO } from "@/lib/brand";
+import {
+  FOLGA_DIAS,
+  asaasConfigurado,
+  cancelarAssinatura,
+  criarAssinatura,
+  criarCliente,
+  faturaEmAberto,
+  hojeEmBrasilia,
+} from "@/lib/pagamento/asaas";
 import { apagarEventoDoHorario, desconectarGoogle, sincronizarHorario } from "@/lib/google/agenda";
 import { buildDemoAppointments, buildDemoConversations, lastAt } from "@/lib/mock-data";
 import type {
@@ -281,5 +291,105 @@ export async function comecarTeste(email: string, whatsapp: string): Promise<Res
       .where(and(eq(negocios.id, negocioId), isNull(negocios.testeAte), isNull(negocios.assinaturaAte)))
       .returning({ id: negocios.id });
     if (!feito) return { ok: false, erro: "O teste grátis desta conta já foi usado." };
+  });
+}
+
+// ---- Assinatura (Asaas) -----------------------------------------------------------
+// Assinar cria o cliente e a assinatura no Asaas e devolve o link da fatura,
+// onde a pessoa paga por Pix, boleto ou cartão. Quem libera a assistente é o
+// webhook (/api/pagamento/webhook), quando o pagamento cai.
+
+type ComLink = { ok: true; url: string | null } | { ok: false; erro: string };
+
+const SEM_PAGAMENTO = "O pagamento pelo site ainda não está disponível. Fale com a gente pelo WhatsApp.";
+const ASAAS_FALHOU = "Não foi possível abrir o pagamento agora. Tente de novo em alguns minutos.";
+const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// A primeira fatura pode levar uns segundos para aparecer depois de criar a assinatura.
+async function linkDaFatura(assinaturaId: string, tentativas = 1) {
+  for (let i = 0; i < tentativas; i++) {
+    const url = await faturaEmAberto(assinaturaId);
+    if (url) return url;
+    if (i < tentativas - 1) await espera(1500);
+  }
+  return null;
+}
+
+export async function assinar(cpfCnpj: string): Promise<ComLink> {
+  if (!asaasConfigurado()) return { ok: false, erro: SEM_PAGAMENTO };
+  const doc = cpfCnpjValido(texto(cpfCnpj, 30));
+  if (!doc) return { ok: false, erro: "Confira o CPF ou CNPJ." };
+  try {
+    const atual = await meuNegocio();
+    if (!atual) return { ok: false, erro: SEM_SESSAO };
+    const { user, negocio } = atual;
+    if (negocio.asaasAssinaturaId) return { ok: true, url: await linkDaFatura(negocio.asaasAssinaturaId) };
+
+    const nomeDaPessoa = (user.user_metadata as { name?: string; full_name?: string }).name || (user.user_metadata as { full_name?: string }).full_name;
+    const cliente =
+      negocio.asaasClienteId ??
+      (await criarCliente({
+        // CNPJ: no nome do negócio. CPF: no nome da pessoa.
+        nome: (doc.length === 14 ? negocio.nome : nomeDaPessoa || negocio.nome).slice(0, 100),
+        cpfCnpj: doc,
+        email: negocio.contatoEmail ?? user.email ?? "",
+        celular: negocio.contatoWhatsapp,
+        negocioId: negocio.id,
+      }));
+    if (!negocio.asaasClienteId) await db().update(negocios).set({ asaasClienteId: cliente }).where(eq(negocios.id, negocio.id));
+
+    // Quem ainda tem dias pagos (cancelou e voltou) só paga quando eles acabarem.
+    const hoje = hojeEmBrasilia();
+    const pagoAte = situacaoDaAssinatura(null, negocio.assinaturaAte).situacao === "ativa" ? negocio.assinaturaAte! : null;
+    const primeiroVencimento = pagoAte
+      ? new Date(pagoAte.getTime() - FOLGA_DIAS * 864e5).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })
+      : hoje;
+
+    const assinatura = await criarAssinatura({
+      cliente,
+      valor: PLANO.preco,
+      negocioId: negocio.id,
+      descricao: `Plano ${BRAND.name}: assistente de atendimento no WhatsApp`,
+      primeiroVencimento: primeiroVencimento > hoje ? primeiroVencimento : hoje,
+    });
+    // Dois cliques ao mesmo tempo: fica a primeira assinatura, a outra é cancelada.
+    const [gravou] = await db()
+      .update(negocios)
+      .set({ asaasAssinaturaId: assinatura, atualizadoEm: new Date() })
+      .where(and(eq(negocios.id, negocio.id), isNull(negocios.asaasAssinaturaId)))
+      .returning({ id: negocios.id });
+    if (!gravou) {
+      await cancelarAssinatura(assinatura);
+      const [n] = await db().select({ a: negocios.asaasAssinaturaId }).from(negocios).where(eq(negocios.id, negocio.id)).limit(1);
+      return { ok: true, url: n?.a ? await linkDaFatura(n.a) : null };
+    }
+    return { ok: true, url: await linkDaFatura(assinatura, 4) };
+  } catch (e) {
+    console.error("[asaas] assinar", e);
+    return { ok: false, erro: ASAAS_FALHOU };
+  }
+}
+
+export async function abrirFatura(): Promise<ComLink> {
+  if (!asaasConfigurado()) return { ok: false, erro: SEM_PAGAMENTO };
+  try {
+    const atual = await meuNegocio();
+    if (!atual) return { ok: false, erro: SEM_SESSAO };
+    const id = atual.negocio.asaasAssinaturaId;
+    return { ok: true, url: id ? await linkDaFatura(id) : null };
+  } catch (e) {
+    console.error("[asaas] fatura", e);
+    return { ok: false, erro: ASAAS_FALHOU };
+  }
+}
+
+// Para a cobrança. Os dias já pagos continuam valendo até o fim.
+export async function cancelarAssinaturaAtual(): Promise<Resultado> {
+  if (!asaasConfigurado()) return { ok: false, erro: SEM_PAGAMENTO };
+  return comNegocio(async (negocioId) => {
+    const [n] = await db().select({ a: negocios.asaasAssinaturaId }).from(negocios).where(eq(negocios.id, negocioId)).limit(1);
+    if (!n?.a) return;
+    await cancelarAssinatura(n.a);
+    await db().update(negocios).set({ asaasAssinaturaId: null, atualizadoEm: new Date() }).where(eq(negocios.id, negocioId));
   });
 }

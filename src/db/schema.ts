@@ -49,6 +49,9 @@ export const negocios = pgTable("negocios", {
   // Mensagens do chat de teste no dia, para contas sem teste nem assinatura.
   testesDia: text("testes_dia"),
   testesNoDia: integer("testes_no_dia").notNull().default(0),
+  // Cobrança no Asaas (src/lib/pagamento/asaas.ts). O webhook acha o negócio pela assinatura.
+  asaasClienteId: text("asaas_cliente_id"),
+  asaasAssinaturaId: text("asaas_assinatura_id").unique(),
   criadoEm: criadoEm(),
   atualizadoEm: atualizadoEm(),
 }).enableRLS();

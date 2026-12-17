@@ -6,8 +6,10 @@ export const BRAND = {
     "Chatbot de WhatsApp para clínicas, escritórios e pequenos negócios: responde clientes, agenda horários e gera relatórios.",
 };
 
-// Um plano só. O valor não aparece no site: a pessoa consulta pelo WhatsApp.
+// Um plano só. O valor não aparece na landing (a pessoa consulta pelo
+// WhatsApp); ele é cobrado na hora de assinar, dentro do painel.
 export const PLANO = {
+  preco: 97,
   itens: [
     "1 número de WhatsApp",
     "Assistente atendendo 24 horas",
