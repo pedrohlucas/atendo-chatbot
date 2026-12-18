@@ -1,0 +1,138 @@
+@import "tailwindcss";
+
+/*
+  Identidade Atenddo: petróleo e coral.
+  tinta  = verde-petróleo (cor de ação e marca)
+  papel  = fundo creme; folha = superfícies; pauta = linhas e bordas
+  marca  = marca-texto coral, reservado para o que espera por você
+*/
+@theme inline {
+  --font-sans: var(--font-atkinson);
+}
+
+/* Cores como variáveis (não inline): o tema escuro só redefine os valores. */
+@theme {
+
+  --color-brand-50: #ecf5f3;
+  --color-brand-100: #d5eae6;
+  --color-brand-200: #a9d3cb;
+  --color-brand-500: #2a7f75;
+  --color-brand-600: #12605a;
+  --color-brand-700: #0f4c4a;
+  --color-brand-900: #08302e;
+
+  --color-papel: #fbf7f0;
+  --color-pauta: #e6e1d8;
+  --color-grafite: #182a29;
+  --color-grafite-2: #5a6866;
+  --color-marca: #ffab93;
+  --color-folha: #ffffff;
+
+  /* Conversa no estilo WhatsApp */
+  --color-chat-fundo: #efeae2;
+  --color-chat-entrada: #ffffff;
+  --color-chat-saida: #d9fdd3;
+}
+
+/*
+  Tema escuro: a mesma recepção com a luz apagada. Papel vira grafite
+  azulado, a tinta clareia para continuar legível e o marca-texto
+  escurece para não ofuscar o texto claro.
+*/
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-brand-50: #102624;
+  --color-brand-100: #15322f;
+  --color-brand-200: #1e4743;
+  --color-brand-500: #2f8f84;
+  --color-brand-600: #34a092;
+  --color-brand-700: #9ad8cd;
+  --color-brand-900: #d6f1ec;
+
+  --color-papel: #0d1514;
+  --color-folha: #141f1e;
+  --color-pauta: #24332f;
+  --color-grafite: #e5efec;
+  --color-grafite-2: #98aaa6;
+  --color-marca: #8f3d27;
+
+  --color-slate-50: #162120;
+  --color-slate-100: #1b2726;
+  --color-slate-200: #24332f;
+  --color-slate-300: #354642;
+  --color-slate-400: #677975;
+  --color-slate-500: #98aaa6;
+  --color-slate-600: #b2c2be;
+  --color-slate-700: #cbd8d5;
+  --color-slate-900: #eef4f2;
+
+  --color-emerald-50: #10291f;
+  --color-emerald-200: #1d4d39;
+  --color-emerald-800: #8ee0b5;
+  --color-red-50: #2d1517;
+  --color-red-200: #5c2328;
+  --color-red-600: #f28b86;
+  --color-red-700: #f5a39f;
+  --color-amber-300: #7a5f12;
+
+  --color-chat-fundo: #0b141a;
+  --color-chat-entrada: #1f2c34;
+  --color-chat-saida: #005c4b;
+}
+
+html {
+  /* A barra de salvar é fixa no rodapé: o campo em foco não fica escondido atrás dela. */
+  scroll-padding-bottom: 5rem;
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  touch-action: manipulation;
+  background: var(--color-papel);
+  color: var(--color-grafite);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Traço de marca-texto: fica atrás do texto, levemente inclinado. */
+.marca-texto {
+  background-image: linear-gradient(
+    100deg,
+    transparent 0.2em,
+    var(--color-marca) 0.35em,
+    var(--color-marca) calc(100% - 0.35em),
+    transparent calc(100% - 0.2em)
+  );
+  background-size: 100% 0.62em;
+  background-position: 0 88%;
+  background-repeat: no-repeat;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding: 0 0.15em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Balão de conversa chegando (história do dia na landing). */
+@keyframes balao {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
