@@ -9,6 +9,8 @@ import { db } from "@/db";
 import { agendamentos, conversas, mensagens, negocios } from "@/db/schema";
 import { dadosDoPainel, meuNegocio, type DadosPainel } from "@/db/painel";
 import { enviarTexto, foraDaJanela } from "@/lib/whatsapp/api";
+import { cabe } from "@/lib/tamanho";
+import { dentroDoLimite } from "@/lib/limite";
 import { DIAS_DE_TESTE, cpfCnpjValido, situacaoDaAssinatura, whatsappValido } from "@/lib/assinatura";
 import { BRAND, PLANO } from "@/lib/brand";
 import {
@@ -39,11 +41,6 @@ const SEM_SESSAO = "Sua sessão expirou. Entre de novo para continuar.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const texto = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
 
-// Documentos inteiros (base, jeito de falar) têm um teto de tamanho para
-// ninguém encher o banco por engano ou de propósito.
-function cabe(doc: unknown, maxBytes = 200_000) {
-  return JSON.stringify(doc ?? null).length <= maxBytes;
-}
 
 async function comNegocio(fn: (negocioId: string) => Promise<Resultado | void>): Promise<Resultado> {
   try {
@@ -79,12 +76,6 @@ export async function salvarPersona(p: BotPersona): Promise<Resultado> {
   });
 }
 
-export async function salvarIntegracoes(i: Integrations): Promise<Resultado> {
-  if (!i || typeof i !== "object" || !cabe(i, 5_000)) return { ok: false, erro: FALHOU };
-  return comNegocio(async (id) => {
-    await db().update(negocios).set({ integracoes: i, atualizadoEm: new Date() }).where(eq(negocios.id, id));
-  });
-}
 
 // ---- Conversas -------------------------------------------------------------
 
@@ -196,6 +187,8 @@ export async function criarExemplos(): Promise<Resultado> {
   const convs = buildDemoConversations();
   const agenda = buildDemoAppointments();
   return comNegocio(async (id) => {
+    // Exemplos são para ver o painel funcionando: 3 vezes por dia basta.
+    if (!(await dentroDoLimite(`exemplos:${id}`, 3, 86400))) return { ok: false, erro: "Os exemplos já foram adicionados hoje. Tente de novo amanhã." };
     await db().transaction(async (tx) => {
       await tx.insert(conversas).values(
         convs.map((c) => ({
@@ -323,6 +316,8 @@ export async function assinar(cpfCnpj: string): Promise<ComLink> {
     const atual = await meuNegocio();
     if (!atual) return { ok: false, erro: SEM_SESSAO };
     const { user, negocio } = atual;
+    // Cada clique cria coisas no Asaas: até 10 por hora.
+    if (!(await dentroDoLimite(`assinar:${negocio.id}`, 10, 3600))) return { ok: false, erro: "Muitas tentativas seguidas. Espere alguns minutos e tente de novo." };
     if (negocio.asaasAssinaturaId) return { ok: true, url: await linkDaFatura(negocio.asaasAssinaturaId) };
 
     const nomeDaPessoa = (user.user_metadata as { name?: string; full_name?: string }).name || (user.user_metadata as { full_name?: string }).full_name;

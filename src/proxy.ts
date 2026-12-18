@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { DEMO_COOKIE, SUPABASE_KEY, SUPABASE_URL, supabaseConfigurado } from "@/lib/supabase/config";
+import { COOKIE_SEGURO, DEMO_COOKIE, SUPABASE_KEY, SUPABASE_URL, supabaseConfigurado } from "@/lib/supabase/config";
 
 // Renova a sessão do Supabase a cada requisição do painel e manda para o login
 // quem não está logado. É só a checagem otimista: quem decide o acesso aos
@@ -15,7 +15,7 @@ export async function proxy(request: NextRequest) {
       setAll: (list, headers) => {
         list.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
-        list.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        list.forEach(({ name, value, options }) => response.cookies.set(name, value, { ...options, ...COOKIE_SEGURO }));
         Object.entries(headers ?? {}).forEach(([k, v]) => response.headers.set(k, v));
       },
     },

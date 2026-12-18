@@ -3,14 +3,15 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { negocioDoUsuario } from "@/db/painel";
 import { DEMO_COOKIE } from "@/lib/supabase/config";
 import { supabaseServer } from "@/lib/supabase/server";
+import { caminhoInterno } from "@/lib/site";
 
 // Destino do link que o Supabase manda por e-mail (confirmar conta, trocar
 // senha). Troca o código do link por uma sessão e segue para o painel.
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
-  const pedido = searchParams.get("next") ?? "/painel";
-  // Só caminhos deste site: evita usar o link para mandar a pessoa para fora.
-  const next = pedido.startsWith("/") && !pedido.startsWith("//") ? pedido : "/painel";
+  // Só caminhos deste site: evita usar o link para mandar a pessoa para fora
+  // (inclusive truques como "/\\site-do-golpe.com", que o navegador lê como "//").
+  const next = caminhoInterno(searchParams.get("next"));
 
   const supabase = await supabaseServer();
   const code = searchParams.get("code");

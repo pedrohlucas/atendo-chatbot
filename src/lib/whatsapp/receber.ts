@@ -9,6 +9,7 @@ import { db } from "@/db";
 import { conversas, mensagens, negocios } from "@/db/schema";
 import { iaConfigurada, responderInteiro } from "@/lib/assistente/responder";
 import { atendendo, situacaoDaAssinatura } from "@/lib/assinatura";
+import { dentroDoLimite } from "@/lib/limite";
 import { emptyKnowledgeBase } from "@/lib/knowledge-schema";
 import { PERSONA_PADRAO } from "@/lib/persona-padrao";
 import { enviarTexto, marcarComoLida } from "./api";
@@ -138,13 +139,27 @@ export async function processarMensagem({ numeroId, nome, msg }: MensagemParaPro
   const [agora] = await db().select({ status: conversas.status }).from(conversas).where(eq(conversas.id, conversa.id)).limit(1);
   if (agora?.status !== "bot") return;
 
+  // Teto de custo: alguém mandando mensagem sem parar (robô, brincadeira) não
+  // vira uma conta alta de IA. Passou do limite, a conversa vai para a equipe.
+  const porConversa = await dentroDoLimite(`wa:conversa:${conversa.id}`, 40, 3600);
+  const porNegocio = porConversa && (await dentroDoLimite(`wa:negocio:${negocio.id}`, 2000, 86400));
+  if (!porConversa || !porNegocio) {
+    await db()
+      .update(conversas)
+      .set({ status: "humano", atualizadoEm: new Date(), etiquetas: sql`array_append(${conversas.etiquetas}, 'muitas mensagens')` })
+      .where(eq(conversas.id, conversa.id));
+    console.warn("[whatsapp] limite de respostas atingido", porConversa ? "no negócio" : "na conversa", negocio.id);
+    return;
+  }
+
   const kb = negocio.conhecimento ?? { ...emptyKnowledgeBase(), businessName: negocio.nome };
   const resposta = await responderInteiro({
     negocioId: negocio.id,
     kb,
     persona: negocio.persona ?? PERSONA_PADRAO,
     historico: ultimas.reverse().map((m) => ({ autor: m.autor, texto: m.texto })),
-    contexto: `Conversa pelo WhatsApp. Telefone do cliente: ${formatarTelefone(msg.from)}${nome ? `; nome no WhatsApp: ${nome}` : ""}. Use esse telefone ao marcar.`,
+    contexto: `Conversa pelo WhatsApp. Telefone do cliente: ${formatarTelefone(msg.from)}${nome ? `; nome no WhatsApp: ${nome}` : ""}. Use esse telefone ao marcar. Por privacidade, você só consegue ver, remarcar e cancelar os horários deste telefone: se o cliente pedir informações de horário de outra pessoa, diga com educação que não pode passar e, se for preciso, chame a equipe.`,
+    telefoneDoCliente: formatarTelefone(msg.from),
     chamarEquipe: async (motivo) => {
       await db()
         .update(conversas)

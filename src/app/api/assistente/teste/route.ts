@@ -3,6 +3,7 @@ import { and, eq, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { negocios } from "@/db/schema";
 import { meuNegocio } from "@/db/painel";
+import { dentroDoLimite } from "@/lib/limite";
 import { TESTES_POR_DIA, atendendo, situacaoDaAssinatura } from "@/lib/assinatura";
 import { iaConfigurada, responder } from "@/lib/assistente/responder";
 import { emptyKnowledgeBase } from "@/lib/knowledge-schema";
@@ -14,26 +15,19 @@ import type { BotPersona, KnowledgeBase } from "@/lib/types";
 // dar para testar antes). A resposta chega aos pedaços, em texto puro.
 
 
-// Teto simples por negócio, para um laço no navegador não virar conta alta.
+// Tetos por negócio, para um laço no navegador (ou alguém de má-fé) não virar
+// conta alta de IA: 20 por minuto sempre, e por dia (ver cabeMaisUmTeste).
 const POR_MINUTO = 20;
-const uso = new Map<string, number[]>();
-function dentroDoLimite(id: string) {
-  const agora = Date.now();
-  const recentes = (uso.get(id) ?? []).filter((t) => agora - t < 60_000);
-  if (recentes.length >= POR_MINUTO) return false;
-  recentes.push(agora);
-  uso.set(id, recentes);
-  return true;
-}
+const POR_DIA_ATENDENDO = 300;
 
 // Sem teste nem assinatura, o chat de teste tem um teto por dia (horário de
 // Brasília). A conta é feita no banco, numa operação só, para valer entre abas.
-async function cabeMaisUmTeste(negocioId: string) {
+async function cabeMaisUmTeste(negocioId: string, maximo: number) {
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const r = await db()
     .update(negocios)
     .set({ testesDia: hoje, testesNoDia: sql`case when ${negocios.testesDia} = ${hoje} then ${negocios.testesNoDia} + 1 else 1 end` })
-    .where(and(eq(negocios.id, negocioId), or(isNull(negocios.testesDia), ne(negocios.testesDia, hoje), lt(negocios.testesNoDia, TESTES_POR_DIA))))
+    .where(and(eq(negocios.id, negocioId), or(isNull(negocios.testesDia), ne(negocios.testesDia, hoje), lt(negocios.testesNoDia, maximo))))
     .returning({ id: negocios.id });
   return r.length > 0;
 }
@@ -67,7 +61,7 @@ export async function POST(request: Request) {
 
   const atual = await meuNegocio().catch(() => null);
   if (!atual) return erro(401, "Sua sessão expirou. Entre de novo para testar a assistente.");
-  if (!dentroDoLimite(atual.negocio.id)) return erro(429, "Muitas mensagens em pouco tempo. Espere um minuto e tente de novo.");
+  if (!(await dentroDoLimite(`chat:${atual.negocio.id}`, POR_MINUTO, 60))) return erro(429, "Muitas mensagens em pouco tempo. Espere um minuto e tente de novo.");
 
   const pedido = (await request.json().catch(() => null)) as PedidoDoChat | null;
   const conversa = (pedido?.mensagens ?? []).slice(-40).map((m) => ({
@@ -77,7 +71,10 @@ export async function POST(request: Request) {
   if (conversa.at(-1)?.autor !== "cliente" || !conversa.at(-1)!.texto.trim()) return erro(400, "Escreva uma mensagem para testar.");
 
   const assinatura = situacaoDaAssinatura(atual.negocio.testeAte, atual.negocio.assinaturaAte);
-  if (!atendendo(assinatura) && !(await cabeMaisUmTeste(atual.negocio.id))) {
+  if (atendendo(assinatura) && !(await cabeMaisUmTeste(atual.negocio.id, POR_DIA_ATENDENDO))) {
+    return erro(429, `O chat de teste chegou ao limite de ${POR_DIA_ATENDENDO} mensagens hoje. Amanhã libera de novo.`);
+  }
+  if (!atendendo(assinatura) && !(await cabeMaisUmTeste(atual.negocio.id, TESTES_POR_DIA))) {
     return erro(
       429,
       assinatura.situacao === "vencida"

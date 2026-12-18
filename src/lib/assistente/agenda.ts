@@ -182,13 +182,26 @@ export async function horariosDoCliente(negocioId: string, telefoneOuNome: strin
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function remarcarHorario(negocioId: string, kb: KnowledgeBase, p: { codigo: string; data: string; hora: string }, agora = new Date()) {
+// No WhatsApp, o cliente só mexe nos horários do próprio telefone: compara os
+// últimos 8 dígitos (ignora país, DDD e o nono dígito escritos de outro jeito).
+const finalDoTelefone = (t: string) => t.replace(/\D/g, "").slice(-8);
+export const eDoTelefone = (telefoneDoHorario: string, telefone: string) =>
+  finalDoTelefone(telefone).length === 8 && finalDoTelefone(telefoneDoHorario) === finalDoTelefone(telefone);
+
+export async function remarcarHorario(
+  negocioId: string,
+  kb: KnowledgeBase,
+  p: { codigo: string; data: string; hora: string },
+  agora = new Date(),
+  soDoTelefone?: string,
+) {
   if (!UUID.test(p.codigo)) return "Código inválido. Consulte os horários do cliente para pegar o código.";
   if (!DATA.test(p.data) || !HORA.test(p.hora)) return "Use a data como AAAA-MM-DD e a hora como HH:MM.";
   const r = await db().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${negocioId}))`);
     const [a] = await tx.select().from(agendamentos).where(and(eq(agendamentos.id, p.codigo), eq(agendamentos.negocioId, negocioId))).limit(1);
     if (!a || a.status === "cancelado") return "Horário não encontrado.";
+    if (soDoTelefone && !eDoTelefone(a.telefone, soDoTelefone)) return "Horário não encontrado entre os horários deste cliente.";
     const motivo = foraDoExpediente(kb, p.data, p.hora, a.duracaoMin, agora);
     if (motivo) return `Não remarquei. ${motivo}`;
     const ini = instante(p.data, p.hora);
@@ -207,8 +220,12 @@ export async function remarcarHorario(negocioId: string, kb: KnowledgeBase, p: {
   return r.texto;
 }
 
-export async function cancelarHorario(negocioId: string, codigo: string) {
+export async function cancelarHorario(negocioId: string, codigo: string, soDoTelefone?: string) {
   if (!UUID.test(codigo)) return "Código inválido. Consulte os horários do cliente para pegar o código.";
+  if (soDoTelefone) {
+    const [atual] = await db().select({ telefone: agendamentos.telefone }).from(agendamentos).where(and(eq(agendamentos.id, codigo), eq(agendamentos.negocioId, negocioId))).limit(1);
+    if (!atual || !eDoTelefone(atual.telefone, soDoTelefone)) return "Horário não encontrado entre os horários deste cliente.";
+  }
   const [a] = await db()
     .update(agendamentos)
     .set({ status: "cancelado", atualizadoEm: new Date() })
