@@ -1,7 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { SUPABASE_KEY, SUPABASE_URL } from "./config";
+import { COOKIE_SEGURO, SUPABASE_KEY, SUPABASE_URL } from "./config";
 
 // Um cliente por requisição: ele lê e grava a sessão nos cookies.
 export async function supabaseServer() {
@@ -11,7 +11,7 @@ export async function supabaseServer() {
       getAll: () => store.getAll(),
       setAll: (list) => {
         try {
-          list.forEach(({ name, value, options }) => store.set(name, value, options));
+          list.forEach(({ name, value, options }) => store.set(name, value, { ...options, ...COOKIE_SEGURO }));
         } catch {
           // Chamado durante a renderização, onde não dá para gravar cookies.
           // Tudo bem: o proxy renova a sessão na próxima requisição.

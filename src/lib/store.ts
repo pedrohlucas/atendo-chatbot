@@ -40,7 +40,6 @@ import {
   removerAgendamento,
   salvarAgendamento,
   salvarConhecimento,
-  salvarIntegracoes,
   salvarPersona,
 } from "./acoes-painel";
 
@@ -243,8 +242,10 @@ export const usePanel = create<PanelState>()(
         },
 
         setIntegration: (key, value) => {
+          // Só na clínica de exemplo. Numa conta, as conexões mudam pelas ações
+          // próprias (conectarWhatsapp, Google), conferidas no servidor.
+          if (get().mode === "conta") return;
           set((s) => ({ integrations: { ...s.integrations, [key]: value } }));
-          sync(() => salvarIntegracoes(get().integrations));
         },
 
         // Na clínica de exemplo, troca as conversas e a agenda pelos exemplos.

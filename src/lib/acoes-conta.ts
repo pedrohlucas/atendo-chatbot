@@ -3,13 +3,19 @@
 // Ações de conta que rodam no servidor: criar conta, entrar, sair e carregar
 // os dados de quem está logado. O navegador nunca fala direto com o banco.
 
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import type { AuthError, User } from "@supabase/supabase-js";
 import { db } from "@/db";
 import { negocios } from "@/db/schema";
 import { dadosDoPainel, negocioDoUsuario, type DadosPainel } from "@/db/painel";
-import { DEMO_COOKIE, supabaseConfigurado } from "@/lib/supabase/config";
+import { COOKIE_SEGURO, DEMO_COOKIE, supabaseConfigurado } from "@/lib/supabase/config";
 import { supabaseServer } from "@/lib/supabase/server";
+import { siteUrl } from "@/lib/site";
+import { dentroDoLimite, ipDoVisitante } from "@/lib/limite";
+import { cabe } from "@/lib/tamanho";
+
+const DEVAGAR: Falha = { ok: false, erro: "Muitas tentativas seguidas. Espere alguns minutos e tente de novo." };
+const textoOu = (v: unknown) => (typeof v === "string" ? v : "");
 import type { Account, KnowledgeBase } from "@/lib/types";
 
 export type ContaServidor = Account & { businessName: string; painel: DadosPainel };
@@ -45,13 +51,8 @@ function traduz(e: AuthError): string {
   }
 }
 
-// Endereço deste site, para o link de confirmação do e-mail voltar para cá.
-async function origem() {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
-}
+// Endereço deste site para os links dos e-mails: fixo, nunca do cabeçalho Host.
+const origem = async () => siteUrl();
 
 async function saiDoExemplo() {
   (await cookies()).delete(DEMO_COOKIE);
@@ -84,16 +85,21 @@ export async function criarConta(input: {
   knowledge?: KnowledgeBase;
 }): Promise<{ ok: true; conta: ContaServidor } | { ok: true; confirmar: true } | Falha> {
   if (!supabaseConfigurado) return SEM_SUPABASE;
-  const name = input.name.trim().slice(0, 120);
-  const businessName = input.businessName.trim().slice(0, 120);
-  const email = input.email.trim().toLowerCase();
+  const name = textoOu(input?.name).trim().slice(0, 120);
+  const businessName = textoOu(input?.businessName).trim().slice(0, 120);
+  const email = textoOu(input?.email).trim().toLowerCase().slice(0, 200);
+  const password = textoOu(input?.password);
   if (!name || !businessName || !email) return { ok: false, erro: "Preencha nome, negócio e e-mail." };
-  if (input.password.length < 8) return { ok: false, erro: "A senha precisa de pelo menos 8 caracteres." };
+  if (password.length < 8) return { ok: false, erro: "A senha precisa de pelo menos 8 caracteres." };
+  if (password.length > 72) return { ok: false, erro: "A senha pode ter no máximo 72 caracteres." };
+  const knowledge = input?.knowledge && typeof input.knowledge === "object" && cabe(input.knowledge) ? input.knowledge : undefined;
+  // Contra robôs criando contas em série: 5 cadastros por hora por IP.
+  if (!(await dentroDoLimite(`cadastro:${await ipDoVisitante()}`, 5, 3600))) return DEVAGAR;
 
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.signUp({
     email,
-    password: input.password,
+    password,
     options: {
       data: { name, businessName },
       emailRedirectTo: `${await origem()}/auth/callback?next=/painel`,
@@ -112,7 +118,7 @@ export async function criarConta(input: {
     .values({
       donoId: data.user.id,
       nome: businessName,
-      conhecimento: input.knowledge ? { ...input.knowledge, businessName } : null,
+      conhecimento: knowledge ? { ...knowledge, businessName } : null,
     })
     .onConflictDoNothing();
 
@@ -123,8 +129,12 @@ export async function criarConta(input: {
 
 export async function entrar(email: string, password: string): Promise<{ ok: true; conta: ContaServidor } | Falha> {
   if (!supabaseConfigurado) return SEM_SUPABASE;
+  const limpo = textoOu(email).trim().toLowerCase().slice(0, 200);
+  // Contra adivinhar senha: 8 tentativas a cada 15 min por e-mail e 30 por IP.
+  const ip = await ipDoVisitante();
+  if (!(await dentroDoLimite(`login:email:${limpo}`, 8, 900)) || !(await dentroDoLimite(`login:ip:${ip}`, 30, 900))) return DEVAGAR;
   const supabase = await supabaseServer();
-  const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email: limpo, password: textoOu(password).slice(0, 200) });
   if (error || !data.user) return { ok: false, erro: error ? traduz(error) : "E-mail ou senha incorretos." };
   await saiDoExemplo();
   return { ok: true, conta: await carregar(data.user) };
@@ -139,7 +149,7 @@ export async function sair() {
 
 // A clínica de exemplo não tem conta: um cookie libera o painel com dados de mentira.
 export async function entrarNoExemplo() {
-  (await cookies()).set(DEMO_COOKIE, "1", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
+  (await cookies()).set(DEMO_COOKIE, "1", { ...COOKIE_SEGURO, maxAge: 60 * 60 * 24 * 30 });
 }
 
 export async function atualizarNome(name: string): Promise<{ ok: true } | Falha> {
@@ -147,7 +157,7 @@ export async function atualizarNome(name: string): Promise<{ ok: true } | Falha>
   const supabase = await supabaseServer();
   const { data } = await supabase.auth.getUser();
   if (!data.user) return { ok: true }; // clínica de exemplo: fica só no navegador
-  const { error } = await supabase.auth.updateUser({ data: { name: name.trim().slice(0, 120) } });
+  const { error } = await supabase.auth.updateUser({ data: { name: textoOu(name).trim().slice(0, 120) } });
   return error ? { ok: false, erro: traduz(error) } : { ok: true };
 }
 
@@ -157,8 +167,10 @@ export async function atualizarNome(name: string): Promise<{ ok: true } | Falha>
 // ou não a conta, para ninguém usar esta tela para descobrir e-mails cadastrados.
 export async function pedirNovaSenha(email: string): Promise<{ ok: true } | Falha> {
   if (!supabaseConfigurado) return SEM_SUPABASE;
-  const limpo = email.trim().toLowerCase();
+  const limpo = textoOu(email).trim().toLowerCase().slice(0, 200);
   if (!limpo.includes("@")) return { ok: false, erro: "Esse e-mail não parece válido. Confira se está digitado certo." };
+  // Para ninguém encher a caixa de alguém de e-mails: 3 por hora por e-mail, 10 por IP.
+  if (!(await dentroDoLimite(`senha:email:${limpo}`, 3, 3600)) || !(await dentroDoLimite(`senha:ip:${await ipDoVisitante()}`, 10, 3600))) return DEVAGAR;
   const supabase = await supabaseServer();
   const { error } = await supabase.auth.resetPasswordForEmail(limpo, {
     redirectTo: `${await origem()}/auth/callback?next=/nova-senha`,
@@ -171,7 +183,8 @@ export async function pedirNovaSenha(email: string): Promise<{ ok: true } | Falh
 // Grava a senha nova de quem chegou pelo link do e-mail (o link já abriu a sessão).
 export async function definirNovaSenha(password: string): Promise<{ ok: true; conta: ContaServidor } | Falha> {
   if (!supabaseConfigurado) return SEM_SUPABASE;
-  if (password.length < 8) return { ok: false, erro: "A senha precisa de pelo menos 8 caracteres." };
+  if (typeof password !== "string" || password.length < 8) return { ok: false, erro: "A senha precisa de pelo menos 8 caracteres." };
+  if (password.length > 72) return { ok: false, erro: "A senha pode ter no máximo 72 caracteres." };
   const supabase = await supabaseServer();
   const { data } = await supabase.auth.getUser();
   if (!data.user) return { ok: false, erro: "Esse link expirou ou já foi usado. Peça um link novo." };

@@ -91,6 +91,17 @@ export async function faturaEmAberto(assinaturaId: string): Promise<string | nul
   return null;
 }
 
+// A cobrança como o Asaas tem agora. O webhook não confia só no aviso: confere aqui.
+export async function buscarCobranca(id: string) {
+  if (!/^[\w-]{1,64}$/.test(id)) return null;
+  try {
+    return await asaas<{ id: string; status?: string; subscription?: string; dueDate?: string; externalReference?: string }>("GET", `/payments/${id}`);
+  } catch (e) {
+    if (e instanceof ErroAsaas && e.status === 404) return null;
+    throw e;
+  }
+}
+
 // Encerra a cobrança. Faturas em aberto somem; as pagas continuam valendo.
 export async function cancelarAssinatura(assinaturaId: string) {
   try {

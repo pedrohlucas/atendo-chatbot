@@ -30,6 +30,8 @@ export interface Pedido {
   signal?: AbortSignal;
   /** Passa a conversa para a equipe (no WhatsApp, a assistente para de responder). */
   chamarEquipe?: (motivo: string) => Promise<void>;
+  /** WhatsApp: a agenda só mostra e mexe nos horários deste telefone. */
+  telefoneDoCliente?: string;
 }
 
 export interface Resultado {
@@ -119,7 +121,7 @@ export async function* responder(p: Pedido): AsyncGenerator<string, Resultado> {
     mensagens.push({ role: "assistant", content: msg.content });
     const resultados: Anthropic.Beta.BetaToolResultBlockParam[] = [];
     for (const c of chamadas) {
-      const r: ResultadoDaFerramenta = await executar(c.name, c.input, { negocioId: p.negocioId, kb: p.kb, chamarEquipe: p.chamarEquipe }).catch((e) => {
+      const r: ResultadoDaFerramenta = await executar(c.name, c.input, { negocioId: p.negocioId, kb: p.kb, chamarEquipe: p.chamarEquipe, telefoneDoCliente: p.telefoneDoCliente }).catch((e) => {
         console.error("[assistente] ferramenta", c.name, e);
         return { texto: "Não deu certo agora. Peça desculpas e diga que a equipe vai responder.", erro: true };
       });

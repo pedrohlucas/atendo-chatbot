@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { negocios } from "@/db/schema";
-import { fimDoPeriodo, webhookValido } from "@/lib/pagamento/asaas";
+import { buscarCobranca, fimDoPeriodo, webhookValido } from "@/lib/pagamento/asaas";
 
 // Avisos do Asaas. Pagamento confirmado libera a assistente até o fim do mês
 // pago; estorno corta na hora; assinatura apagada para de cobrar.
@@ -12,7 +12,7 @@ import { fimDoPeriodo, webhookValido } from "@/lib/pagamento/asaas";
 
 interface Aviso {
   event?: string;
-  payment?: { subscription?: string; externalReference?: string; dueDate?: string };
+  payment?: { id?: string; subscription?: string; externalReference?: string; dueDate?: string };
   subscription?: { id?: string };
 }
 
@@ -33,8 +33,15 @@ export async function POST(request: Request) {
 
   try {
     if ((aviso.event === "PAYMENT_CONFIRMED" || aviso.event === "PAYMENT_RECEIVED") && aviso.payment) {
-      const id = await negocioDoPagamento(aviso.payment);
-      const ate = aviso.payment.dueDate ? fimDoPeriodo(aviso.payment.dueDate) : null;
+      // Não confia no aviso: pergunta ao Asaas se a cobrança existe e está paga.
+      // Mesmo que o token do webhook vaze, ninguém libera a assistente de graça.
+      const cobranca = aviso.payment.id ? await buscarCobranca(aviso.payment.id) : null;
+      if (!cobranca || !["CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH"].includes(cobranca.status ?? "")) {
+        console.warn("[asaas] aviso de pagamento que o Asaas não confirma", aviso.payment.id);
+        return new Response("ok");
+      }
+      const id = await negocioDoPagamento(cobranca);
+      const ate = cobranca.dueDate ? fimDoPeriodo(cobranca.dueDate) : null;
       if (id && ate) {
         await db()
           .update(negocios)
@@ -42,7 +49,9 @@ export async function POST(request: Request) {
           .where(eq(negocios.id, id));
       } else console.warn("[asaas] pagamento sem negócio", aviso.event);
     } else if (aviso.event === "PAYMENT_REFUNDED" && aviso.payment) {
-      const id = await negocioDoPagamento(aviso.payment);
+      const cobranca = aviso.payment.id ? await buscarCobranca(aviso.payment.id) : null;
+      if (!cobranca || !(cobranca.status ?? "").startsWith("REFUND")) return new Response("ok");
+      const id = await negocioDoPagamento(cobranca);
       if (id) await db().update(negocios).set({ assinaturaAte: new Date(), atualizadoEm: new Date() }).where(eq(negocios.id, id));
     } else if (aviso.event === "SUBSCRIPTION_DELETED" && aviso.subscription?.id) {
       await db().update(negocios).set({ asaasAssinaturaId: null, atualizadoEm: new Date() }).where(eq(negocios.asaasAssinaturaId, aviso.subscription.id));

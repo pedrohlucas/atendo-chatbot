@@ -81,12 +81,19 @@ export interface Contexto {
   negocioId: string;
   kb: KnowledgeBase;
   chamarEquipe?: (motivo: string) => Promise<void>;
+  /**
+   * Telefone de quem está conversando (WhatsApp). Com ele, a assistente só vê,
+   * remarca e cancela os horários desse telefone, diga o cliente o que disser:
+   * ninguém consegue ver ou cancelar o horário de outra pessoa pela conversa.
+   * Sem ele (chat de teste do dono), vale qualquer cliente.
+   */
+  telefoneDoCliente?: string;
 }
 
 export async function executar(
   nome: string,
   input: unknown,
-  { negocioId, kb, chamarEquipe }: Contexto,
+  { negocioId, kb, chamarEquipe, telefoneDoCliente }: Contexto,
 ): Promise<ResultadoDaFerramenta> {
   const invalido = { texto: "Entrada inválida para a ferramenta. Confira os campos e tente de novo.", erro: true };
   switch (nome) {
@@ -97,23 +104,25 @@ export async function executar(
     case "marcar_horario": {
       const c = campos(input, ["nome", "telefone", "servico", "data", "hora", "observacoes"] as const);
       if (!c) return invalido;
-      const r = await marcarHorario(negocioId, kb, c);
+      // No WhatsApp, o horário fica no telefone de quem pediu, para ele poder remarcar depois.
+      const r = await marcarHorario(negocioId, kb, telefoneDoCliente ? { ...c, telefone: telefoneDoCliente } : c);
       return { texto: r, mudouAgenda: r.startsWith("Marcado") };
     }
     case "horarios_do_cliente": {
       const c = campos(input, ["telefone_ou_nome"] as const);
-      return c ? { texto: await horariosDoCliente(negocioId, c.telefone_ou_nome) } : invalido;
+      if (!c) return invalido;
+      return { texto: await horariosDoCliente(negocioId, telefoneDoCliente ?? c.telefone_ou_nome) };
     }
     case "remarcar_horario": {
       const c = campos(input, ["codigo", "data", "hora"] as const);
       if (!c) return invalido;
-      const r = await remarcarHorario(negocioId, kb, c);
+      const r = await remarcarHorario(negocioId, kb, c, new Date(), telefoneDoCliente);
       return { texto: r, mudouAgenda: r.startsWith("Remarcado") };
     }
     case "cancelar_horario": {
       const c = campos(input, ["codigo"] as const);
       if (!c) return invalido;
-      const r = await cancelarHorario(negocioId, c.codigo);
+      const r = await cancelarHorario(negocioId, c.codigo, telefoneDoCliente);
       return { texto: r, mudouAgenda: r.startsWith("Cancelado") };
     }
     case "chamar_equipe": {

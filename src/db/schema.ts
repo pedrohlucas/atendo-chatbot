@@ -115,3 +115,13 @@ export const agendamentos = pgTable(
   },
   (t) => [index("agendamentos_negocio_idx").on(t.negocioId, t.inicio)],
 ).enableRLS();
+
+// Contadores de tentativas (login, cadastro, esqueci a senha, chat de teste).
+// Ficam no banco porque o site roda em vários servidores ao mesmo tempo, e um
+// contador em memória não vê os outros. A chave é um hash: nada de e-mail ou
+// IP guardado em texto.
+export const limites = pgTable("limites", {
+  chave: text("chave").primaryKey(),
+  inicio: timestamp("inicio", { withTimezone: true }).notNull().defaultNow(),
+  contagem: integer("contagem").notNull().default(0),
+}).enableRLS();
