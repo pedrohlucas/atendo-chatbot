@@ -2,22 +2,61 @@
 
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { Menu } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { Dialog } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Sidebar } from "@/components/painel/sidebar";
+import { AvisoAssinatura } from "@/components/painel/assinatura";
+import { minhaConta } from "@/lib/acoes-conta";
+import { clearDraft, draftToKnowledge, loadDraft } from "@/lib/onboarding-draft";
 import { usePanel, useHydrated } from "@/lib/store";
 
 export function PanelShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const hydrated = useHydrated();
   const session = usePanel((s) => s.session);
+  const signInAccount = usePanel((s) => s.signInAccount);
+  const mode = usePanel((s) => s.mode);
+  const reload = usePanel((s) => s.reload);
+  const syncError = usePanel((s) => s.syncError);
+  const dismissSyncError = usePanel((s) => s.dismissSyncError);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  // Sem sessão neste navegador (outro aparelho, voltou depois de confirmar o
+  // e-mail): pergunta ao servidor quem está logado antes de mandar ao login.
   useEffect(() => {
-    if (hydrated && !session) router.replace("/login");
-  }, [hydrated, session, router]);
+    if (!hydrated || session) return;
+    let vivo = true;
+    minhaConta()
+      .catch(() => null)
+      .then((conta) => {
+        if (!vivo) return;
+        if (conta) signInAccount(conta);
+        else router.replace("/login");
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [hydrated, session, signInAccount, router]);
+
+  // Conta que já estava aberta neste navegador: busca o que mudou no banco
+  // desde a última visita (outro aparelho, outra aba).
+  useEffect(() => {
+    if (hydrated && mode === "conta") void reload();
+  }, [hydrated, mode, reload]);
+
+  // Conta criada pelo Google depois do mini-formulário da landing: o que a
+  // pessoa preencheu lá vira a base de conhecimento, se ainda estiver vazia.
+  const knowledgeVazia = usePanel((s) => s.knowledge.updatedAt === null);
+  const saveKnowledge = usePanel((s) => s.saveKnowledge);
+  useEffect(() => {
+    if (!hydrated || mode !== "conta" || !knowledgeVazia) return;
+    const draft = loadDraft();
+    if (!draft) return;
+    clearDraft();
+    saveKnowledge(draftToKnowledge(draft));
+  }, [hydrated, mode, knowledgeVazia, saveKnowledge]);
 
   const ready = hydrated && !!session;
 
@@ -56,6 +95,19 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
           conteúdo real aparece no cliente. Sem sessão, ele fica oculto até o
           redirecionamento para o login.
         */}
+        <div aria-live="polite">
+          {syncError && (
+            <div role="alert" className="mx-auto mt-4 flex max-w-6xl items-start gap-3 px-4 sm:px-8">
+              <p className="flex-1 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                Não deu para salvar a última mudança: {syncError} O painel voltou a mostrar o que está salvo.
+              </p>
+              <button onClick={dismissSyncError} className="mt-1.5 rounded-md p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Fechar aviso">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </div>
+        {ready && <AvisoAssinatura />}
         <Suspense fallback={<Loading />}>
           <main id="conteudo" tabIndex={-1} key={ready ? "ready" : "boot"} hidden={!ready} className="mx-auto max-w-6xl px-4 py-8 outline-none sm:px-8">
             {children}

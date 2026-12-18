@@ -1,50 +1,56 @@
-# Atendo — chatbot de atendimento para pequenos negócios
+# Atenddo — atendimento automático no WhatsApp para pequenos negócios
 
-Plataforma que coloca um assistente virtual no WhatsApp de clínicas, consultórios,
-escritórios de advocacia e outros pequenos negócios: responde preços, horários e
-dúvidas frequentes, agenda clientes e passa para a equipe quando precisa de um humano.
+Assistente com IA que atende no WhatsApp de clínicas, consultórios, salões,
+barbearias, óticas e outros pequenos negócios. Ela responde preços, horários e
+dúvidas frequentes com as informações do próprio negócio, marca, remarca e
+cancela horários na agenda e chama a equipe quando o cliente precisa de uma
+pessoa.
 
-> "Atendo" é um nome provisório — trocar em `src/lib/brand.ts`.
+O dono acompanha tudo por um painel: as conversas, a agenda, os relatórios, o
+que a assistente sabe e o jeito de ela falar.
 
-## Roteiro
+## Status
 
-| Fase | O quê | Status |
-|------|-------|--------|
-| 1 | **Painel do cliente** — login, base de conhecimento, personalidade do bot, conversas, agenda, relatórios, conexões | ✅ interface pronta (dados locais) |
-| 2 | **Landing page** — com o mini-formulário que pré-preenche a base de conhecimento após a compra | ⏳ |
-| 3 | **Motor** — backend, banco, autenticação real, WhatsApp Cloud API, IA, Google Agenda | ⏳ |
+🚧 **Em fase de implantação no domínio próprio.** O produto está em
+desenvolvimento ativo, e as funções abaixo estão sendo finalizadas para o
+lançamento.
 
-## Rodando localmente
+## Funcionalidades
 
-```bash
-npm install
-npm run dev
-```
+- **Atendimento no WhatsApp:** a assistente responde na hora, inclusive fora do
+  horário comercial, usando a API oficial do WhatsApp.
+- **Agenda integrada:** consulta horários livres, marca, remarca e cancela, com
+  integração opcional ao Google Agenda.
+- **Equipe no controle:** qualquer conversa pode ser assumida por uma pessoa da
+  equipe e devolvida à assistente depois.
+- **Base de conhecimento:** o dono cadastra serviços, preços, horários e
+  perguntas frequentes, e a assistente responde a partir disso.
+- **Jeito de falar:** nome, cor, avatar e tom de voz da assistente, com um chat
+  para testar antes de publicar.
+- **Relatórios:** volume de conversas, horários de pico e assuntos mais
+  procurados.
+- **Assinatura:** teste grátis de 7 dias e plano único mensal.
 
-Abra http://localhost:3000 e clique em **"Explorar com uma clínica de exemplo"**
-para ver o painel com dados de demonstração.
+## Tecnologias
 
-## Estrutura
+- Next.js, React e TypeScript
+- Tailwind CSS
+- Supabase (autenticação e banco de dados Postgres)
+- Drizzle ORM
+- Claude (Anthropic) para a assistente
+- WhatsApp Cloud API, Google Calendar API e Asaas (pagamentos)
+
+## Organização do código
 
 ```
 src/
-  app/
-    (auth)/login, cadastro     telas de acesso
-    painel/                    painel do cliente
-      conversas/ agenda/ relatorios/
-      conhecimento/ bot/ conexoes/ conta/
-  components/                  UI compartilhada e menu lateral
-  lib/
-    types.ts                   modelo de dados (vira o contrato da API)
-    knowledge-schema.ts        esquema da base de conhecimento (compartilhado com a landing)
-    store.ts                   estado do painel — provisório, salvo no navegador
-    mock-data.ts               dados de demonstração
-    bot-preview.ts             simulador de respostas (substituído pela IA na fase 3)
-    stats.ts                   métricas dos relatórios
+  app/          páginas do site, telas de acesso e painel do cliente
+  components/   componentes de interface
+  db/           esquema e consultas do banco
+  lib/          assistente, integrações e regras de negócio
+drizzle/        migrações do banco
 ```
 
-### Importante (fase atual)
+---
 
-Os dados ficam no `localStorage` do navegador e o login não valida senha. Isso é
-proposital para validar a interface rápido — **não usar com clientes reais** antes
-da fase 3 (backend com autenticação de verdade).
+© 2026 Atenddo. Todos os direitos reservados.

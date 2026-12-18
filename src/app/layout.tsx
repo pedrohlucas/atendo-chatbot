@@ -20,8 +20,8 @@ export const metadata: Metadata = {
 // Cor da barra do navegador no celular acompanha o fundo de cada tema.
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f8fb" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f141d" },
+    { media: "(prefers-color-scheme: light)", color: "#fbf7f0" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d1514" },
   ],
 };
 
