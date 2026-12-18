@@ -12,8 +12,11 @@ const FUSO = "America/Sao_Paulo";
 
 // A chave começa com "$aact_". No .env.local ela precisa ir como "\$aact_...":
 // sem a barra, o Next.js lê o "$" como variável e a chave chega cortada.
+// Na Vercel não tem .env.local: lá a chave vai sem a barra. Aceita os dois jeitos.
+const chave = () => (process.env.ASAAS_API_KEY ?? "").replace(/^\\/, "");
+
 export function asaasConfigurado() {
-  const k = process.env.ASAAS_API_KEY ?? "";
+  const k = chave();
   if (!k) return false;
   if (!k.startsWith("$aact_")) {
     console.error('[asaas] ASAAS_API_KEY chegou cortada. No .env.local, escreva a chave com uma barra antes do $: ASAAS_API_KEY=\\$aact_...');
@@ -35,7 +38,7 @@ async function asaas<T>(metodo: string, caminho: string, corpo?: unknown): Promi
   const r = await fetch(`${BASE()}${caminho}`, {
     method: metodo,
     headers: {
-      access_token: process.env.ASAAS_API_KEY!,
+      access_token: chave(),
       "User-Agent": "Atenddo",
       ...(corpo ? { "Content-Type": "application/json" } : {}),
     },
