@@ -14,7 +14,8 @@ import { previewReply } from "@/lib/bot-preview";
 import { avisarDono } from "@/lib/avisos";
 import { emptyKnowledgeBase } from "@/lib/knowledge-schema";
 import { PERSONA_PADRAO } from "@/lib/persona-padrao";
-import { enviarTexto, marcarComoLida } from "./api";
+import { MAX_AUDIO_BYTES, transcrever, transcricaoConfigurada } from "@/lib/transcricao";
+import { baixarMidia, enviarTexto, marcarComoLida } from "./api";
 
 // Formato do aviso da Meta (só o que usamos).
 export interface AvisoDoWhatsapp {
@@ -39,6 +40,7 @@ interface MensagemRecebida {
   text?: { body?: string };
   button?: { text?: string };
   interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } };
+  audio?: { id?: string; mime_type?: string };
 }
 
 export interface MensagemParaProcessar {
@@ -71,8 +73,18 @@ export function formatarTelefone(waId: string) {
   return m ? `+55 ${m[1]} ${m[2]}-${m[3]}` : `+${d}`;
 }
 
-// O que a pessoa mandou, em texto. Por enquanto a assistente só lê texto.
-function textoDa(m: MensagemRecebida) {
+// Áudios aparecem no painel com este começo, para a equipe saber que foi falado.
+export const MARCA_AUDIO = "🎤 ";
+
+// O que a pessoa mandou, em texto. Áudio vira texto quando a transcrição está
+// ligada; foto, vídeo etc. a assistente ainda não vê.
+async function textoDa(m: MensagemRecebida) {
+  if (m.type === "audio" && m.audio?.id && transcricaoConfigurada()) {
+    const arquivo = await baixarMidia(m.audio.id, MAX_AUDIO_BYTES);
+    const falado = arquivo && (await transcrever(arquivo.dados, arquivo.tipo || m.audio.mime_type || ""));
+    if (falado) return MARCA_AUDIO + falado;
+    return "[O cliente mandou um áudio que não deu para entender. Peça com gentileza para repetir ou escrever.]";
+  }
   if (m.type === "text") return m.text?.body?.trim() ?? "";
   if (m.type === "button") return m.button?.text?.trim() ?? "";
   if (m.type === "interactive") return (m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title ?? "").trim();
@@ -83,7 +95,12 @@ function textoDa(m: MensagemRecebida) {
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function processarMensagem({ numeroId, nome, msg }: MensagemParaProcessar) {
-  const texto = textoDa(msg);
+  // A Meta pode repetir o aviso: áudio já guardado não é transcrito de novo.
+  if (msg.type === "audio") {
+    const [ja] = await db().select({ id: mensagens.id }).from(mensagens).where(eq(mensagens.externoId, msg.id)).limit(1);
+    if (ja) return;
+  }
+  const texto = await textoDa(msg);
   if (!texto) return; // reação, mensagem apagada etc.
 
   const [negocio] = await db().select().from(negocios).where(eq(negocios.whatsappNumeroId, numeroId)).limit(1);
