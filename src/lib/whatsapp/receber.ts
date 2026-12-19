@@ -10,6 +10,7 @@ import { conversas, mensagens, negocios } from "@/db/schema";
 import { iaConfigurada, responderInteiro } from "@/lib/assistente/responder";
 import { atendendo, situacaoDaAssinatura } from "@/lib/assinatura";
 import { dentroDoLimite } from "@/lib/limite";
+import { previewReply } from "@/lib/bot-preview";
 import { emptyKnowledgeBase } from "@/lib/knowledge-schema";
 import { PERSONA_PADRAO } from "@/lib/persona-padrao";
 import { enviarTexto, marcarComoLida } from "./api";
@@ -122,7 +123,7 @@ export async function processarMensagem({ numeroId, nome, msg }: MensagemParaPro
   void marcarComoLida(numeroId, msg.id);
 
   // Sem teste nem assinatura em dia, a mensagem fica no painel e a assistente não responde.
-  if (status !== "bot" || !iaConfigurada() || !atendendo(situacaoDaAssinatura(negocio.testeAte, negocio.assinaturaAte))) return;
+  if (status !== "bot" || !atendendo(situacaoDaAssinatura(negocio.testeAte, negocio.assinaturaAte))) return;
 
   // Cliente que manda várias mensagens seguidas recebe uma resposta só: espera
   // um pouco e só responde se esta ainda for a última mensagem dele.
@@ -153,10 +154,15 @@ export async function processarMensagem({ numeroId, nome, msg }: MensagemParaPro
   }
 
   const kb = negocio.conhecimento ?? { ...emptyKnowledgeBase(), businessName: negocio.nome };
-  const resposta = await responderInteiro({
+  const persona = negocio.persona ?? PERSONA_PADRAO;
+  // Sem a chave da IA no servidor, responde com as regras simples da prévia
+  // (preços, horários, endereço da base). Com a chave, usa a IA.
+  const resposta = !iaConfigurada()
+    ? { texto: previewReply(texto, kb, persona, !ultimas.some((m) => m.autor === "bot")) }
+    : await responderInteiro({
     negocioId: negocio.id,
     kb,
-    persona: negocio.persona ?? PERSONA_PADRAO,
+    persona,
     historico: ultimas.reverse().map((m) => ({ autor: m.autor, texto: m.texto })),
     contexto: `Conversa pelo WhatsApp. Telefone do cliente: ${formatarTelefone(msg.from)}${nome ? `; nome no WhatsApp: ${nome}` : ""}. Use esse telefone ao marcar. Por privacidade, você só consegue ver, remarcar e cancelar os horários deste telefone: se o cliente pedir informações de horário de outra pessoa, diga com educação que não pode passar e, se for preciso, chame a equipe.`,
     telefoneDoCliente: formatarTelefone(msg.from),
