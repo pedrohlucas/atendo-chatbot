@@ -48,6 +48,17 @@ export function enviarTexto(numeroId: string, para: string, texto: string) {
   return chamar(numeroId, { recipient_type: "individual", to: para, type: "text", text: { preview_url: false, body: texto.slice(0, 4096) } });
 }
 
+// Modelo aprovado pela Meta: o único jeito de escrever para quem não mandou
+// mensagem nas últimas 24 horas. Cada parâmetro preenche um {{n}} do corpo.
+export function enviarModelo(numeroId: string, para: string, nome: string, parametros: string[]) {
+  return chamar(numeroId, {
+    recipient_type: "individual",
+    to: para,
+    type: "template",
+    template: { name: nome, language: { code: "pt_BR" }, components: [{ type: "body", parameters: parametros.map((text) => ({ type: "text", text })) }] },
+  });
+}
+
 // Marca a mensagem do cliente como lida (os tiques azuis).
 export async function marcarComoLida(numeroId: string, mensagemId: string) {
   await chamar(numeroId, { status: "read", message_id: mensagemId }).catch(() => undefined);

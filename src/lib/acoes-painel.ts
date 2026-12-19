@@ -161,7 +161,8 @@ export async function salvarAgendamento(a: Appointment): Promise<Resultado> {
       .values({ id: a.id, negocioId: id, ...valores })
       .onConflictDoUpdate({
         target: agendamentos.id,
-        set: { ...valores, atualizadoEm: new Date() },
+        // Mudou o horário: o lembrete de véspera vale de novo.
+        set: { ...valores, atualizadoEm: new Date(), lembreteEnviadoEm: sql`case when ${agendamentos.inicio} = ${inicio.toISOString()}::timestamptz then ${agendamentos.lembreteEnviadoEm} end` },
         setWhere: eq(agendamentos.negocioId, id),
       });
     // O Google Agenda acompanha depois da resposta, sem atrasar o painel.

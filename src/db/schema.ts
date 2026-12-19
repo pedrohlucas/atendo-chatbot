@@ -110,6 +110,8 @@ export const agendamentos = pgTable(
     observacoes: text("observacoes").notNull().default(""),
     // Evento correspondente no Google Agenda, quando a conta está conectada.
     googleEventoId: text("google_evento_id"),
+    // Quando o lembrete de véspera saiu pelo WhatsApp (src/lib/lembretes.ts).
+    lembreteEnviadoEm: timestamp("lembrete_enviado_em", { withTimezone: true }),
     criadoEm: criadoEm(),
     atualizadoEm: atualizadoEm(),
   },

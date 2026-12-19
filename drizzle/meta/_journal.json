@@ -57,6 +57,13 @@
       "when": 1797704545924,
       "tag": "0007_avisos_push",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797705016397,
+      "tag": "0008_lembretes",
+      "breakpoints": true
     }
   ]
 }
