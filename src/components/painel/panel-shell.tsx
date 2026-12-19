@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Dialog } from "@/components/ui";
@@ -57,6 +57,44 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
     clearDraft();
     saveKnowledge(draftToKnowledge(draft));
   }, [hydrated, mode, knowledgeVazia, saveKnowledge]);
+
+  // Atualiza sozinho: a cada 10 s (com a aba à vista) pergunta ao servidor se
+  // algo mudou, e na hora em que a pessoa volta para a aba.
+  useEffect(() => {
+    if (!hydrated || mode !== "conta") return;
+    let ultimo: string | null = null;
+    let vivo = true;
+    async function conferir() {
+      if (document.visibilityState !== "visible") return;
+      const r = await fetch("/api/painel/carimbo", { cache: "no-store" }).catch(() => null);
+      if (!vivo || !r) return;
+      if (r.status === 401) return void reload(); // sessão acabou: o reload leva ao login
+      if (!r.ok) return;
+      const { carimbo } = (await r.json()) as { carimbo: string };
+      if (ultimo !== null && carimbo !== ultimo) await reload();
+      ultimo = carimbo;
+    }
+    void conferir();
+    const timer = setInterval(conferir, 10_000);
+    document.addEventListener("visibilitychange", conferir);
+    return () => {
+      vivo = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", conferir);
+    };
+  }, [hydrated, mode, reload]);
+
+  // Mensagens sem ler aparecem no título da aba: "(3) Atenddo".
+  const naoLidas = usePanel((s) => s.conversations.reduce((t, c) => t + (c.unread || 0), 0));
+  const pathname = usePathname();
+  useEffect(() => {
+    // Espera o Next.js trocar o título da página nova antes de pôr o número.
+    const t = setTimeout(() => {
+      const base = document.title.replace(/^\(\d+\) /, "");
+      document.title = naoLidas ? `(${naoLidas}) ${base}` : base;
+    }, 300);
+    return () => clearTimeout(t);
+  }, [naoLidas, pathname]);
 
   const ready = hydrated && !!session;
 
