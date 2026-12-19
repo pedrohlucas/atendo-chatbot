@@ -125,3 +125,20 @@ export const limites = pgTable("limites", {
   inicio: timestamp("inicio", { withTimezone: true }).notNull().defaultNow(),
   contagem: integer("contagem").notNull().default(0),
 }).enableRLS();
+
+// Aparelhos (navegador do computador ou do celular) que aceitaram receber
+// avisos do painel: a assistente chamou a equipe, cliente esperando etc.
+export const avisosPush = pgTable(
+  "avisos_push",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    negocioId: uuid("negocio_id")
+      .notNull()
+      .references(() => negocios.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    criadoEm: criadoEm(),
+  },
+  (t) => [index("avisos_push_negocio_idx").on(t.negocioId)],
+).enableRLS();

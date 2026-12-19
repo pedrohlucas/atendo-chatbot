@@ -11,6 +11,7 @@ import { iaConfigurada, responderInteiro } from "@/lib/assistente/responder";
 import { atendendo, situacaoDaAssinatura } from "@/lib/assinatura";
 import { dentroDoLimite } from "@/lib/limite";
 import { previewReply } from "@/lib/bot-preview";
+import { avisarDono } from "@/lib/avisos";
 import { emptyKnowledgeBase } from "@/lib/knowledge-schema";
 import { PERSONA_PADRAO } from "@/lib/persona-padrao";
 import { enviarTexto, marcarComoLida } from "./api";
@@ -122,8 +123,22 @@ export async function processarMensagem({ numeroId, nome, msg }: MensagemParaPro
     .where(eq(conversas.id, conversa.id));
   void marcarComoLida(numeroId, msg.id);
 
+  const quem = nome || conversa.contatoNome || formatarTelefone(msg.from);
+  const urlDaConversa = `/painel/conversas?c=${conversa.id}`;
+  // Um aviso por conversa a cada 3 minutos, para o celular não tocar sem parar.
+  const avisar = async (titulo: string) => {
+    if (await dentroDoLimite(`aviso:${conversa.id}`, 1, 180)) {
+      await avisarDono(negocio.id, { titulo, corpo: texto, url: urlDaConversa, etiqueta: conversa.id });
+    }
+  };
+
+  // Conversa com a equipe: a assistente fica quieta e o dono é avisado.
+  if (status === "humano") return void (await avisar(`${quem} respondeu e está esperando a equipe`));
   // Sem teste nem assinatura em dia, a mensagem fica no painel e a assistente não responde.
-  if (status !== "bot" || !atendendo(situacaoDaAssinatura(negocio.testeAte, negocio.assinaturaAte))) return;
+  if (status !== "bot") return;
+  if (!atendendo(situacaoDaAssinatura(negocio.testeAte, negocio.assinaturaAte))) {
+    return void (await avisar(`Mensagem de ${quem} sem resposta: a assistente está pausada`));
+  }
 
   // Cliente que manda várias mensagens seguidas recebe uma resposta só: espera
   // um pouco e só responde se esta ainda for a última mensagem dele.
@@ -150,6 +165,7 @@ export async function processarMensagem({ numeroId, nome, msg }: MensagemParaPro
       .set({ status: "humano", atualizadoEm: new Date(), etiquetas: sql`array_append(${conversas.etiquetas}, 'muitas mensagens')` })
       .where(eq(conversas.id, conversa.id));
     console.warn("[whatsapp] limite de respostas atingido", porConversa ? "no negócio" : "na conversa", negocio.id);
+    await avisar(`${quem} mandou muitas mensagens: a conversa passou para a equipe`);
     return;
   }
 
@@ -171,6 +187,7 @@ export async function processarMensagem({ numeroId, nome, msg }: MensagemParaPro
         .update(conversas)
         .set({ status: "humano", atualizadoEm: new Date(), etiquetas: sql`array_append(${conversas.etiquetas}, ${motivo.slice(0, 40)})` })
         .where(eq(conversas.id, conversa.id));
+      await avisarDono(negocio.id, { titulo: `${quem} precisa de você`, corpo: motivo, url: urlDaConversa, etiqueta: conversa.id });
     },
   }).catch((e) => {
     console.error("[whatsapp] assistente falhou", e);
