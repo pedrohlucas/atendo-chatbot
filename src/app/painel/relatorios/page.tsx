@@ -29,12 +29,12 @@ const PERIODS = [
 // no claro vai do papel à tinta escura; no escuro, do fundo à tinta clara.
 const PALETTES = {
   light: {
-    seq: ["#eef1f6", "#dce5f6", "#b9c9ec", "#8ea6dd", "#6481c9", "#3555b5", "#233d91", "#111d47"],
-    bar: "#6481c9", peak: "#233d91", grid: "#e2e8f0", axisLine: "#cbd5e1", tick: "#64748b", cursor: "#f1f5f9",
+    seq: ["#f1efe9", "#d5eae6", "#a9d3cb", "#79b8ad", "#4a9b90", "#2a7f75", "#12605a", "#08302e"],
+    bar: "#4a9b90", peak: "#ff7a59", grid: "#e2e8f0", axisLine: "#cbd5e1", tick: "#64748b", cursor: "#f1f5f9",
   },
   dark: {
-    seq: ["#1a2130", "#1f2d55", "#2c3f7a", "#3a55a6", "#4f6fd6", "#7391e8", "#a9bdf7", "#dbe4fd"],
-    bar: "#4f6fd6", peak: "#a9bdf7", grid: "#283143", axisLine: "#3a4458", tick: "#9aa4b8", cursor: "#1f2737",
+    seq: ["#162120", "#15322f", "#1e4743", "#26665f", "#2f8f84", "#5fb8ab", "#9ad8cd", "#d6f1ec"],
+    bar: "#2f8f84", peak: "#ff8a6b", grid: "#283143", axisLine: "#3a4458", tick: "#9aa4b8", cursor: "#1f2737",
   },
 };
 

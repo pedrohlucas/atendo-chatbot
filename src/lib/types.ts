@@ -97,7 +97,6 @@ export interface Appointment {
 export interface Account {
   name: string;
   email: string;
-  plan: "essencial" | "profissional";
 }
 
 export interface Integrations {

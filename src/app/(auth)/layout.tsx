@@ -19,7 +19,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </div>
       </div>
 
-      <div className="hidden flex-col justify-center bg-[#1b2f72] px-14 py-12 lg:flex">
+      <div className="hidden flex-col justify-center bg-[#0f4c4a] px-14 py-12 lg:flex">
         <p className="max-w-[22ch] text-[2.125rem] font-extrabold leading-tight tracking-[-0.015em] text-white">
           Enquanto a clínica dorme, a assistente marca a consulta.
         </p>
@@ -33,7 +33,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             </div>
           ))}
         </div>
-        <p className="mt-6 max-w-md text-[#dce5f6]">
+        <p className="mt-6 max-w-md text-[#d5eae6]">
           Ela responde preços, horários e dúvidas com as informações que você passar, e chama você quando precisa de uma pessoa.
         </p>
       </div>

@@ -1,0 +1,428 @@
+"use server";
+
+// O que o painel grava no servidor. Cada ação confere quem está logado e só
+// mexe no negócio dessa pessoa: o id que vem do navegador nunca basta sozinho.
+
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { after } from "next/server";
+import { db } from "@/db";
+import { agendamentos, avisosPush, conversas, mensagens, negocios } from "@/db/schema";
+import { dadosDoPainel, meuNegocio, type DadosPainel } from "@/db/painel";
+import { enviarTexto, foraDaJanela } from "@/lib/whatsapp/api";
+import { cabe } from "@/lib/tamanho";
+import { dentroDoLimite } from "@/lib/limite";
+import { avisarDono, avisosConfigurados } from "@/lib/avisos";
+import { DIAS_DE_TESTE, cpfCnpjValido, situacaoDaAssinatura, whatsappValido } from "@/lib/assinatura";
+import { BRAND, PLANO } from "@/lib/brand";
+import {
+  FOLGA_DIAS,
+  asaasConfigurado,
+  cancelarAssinatura,
+  criarAssinatura,
+  criarCliente,
+  faturaEmAberto,
+  hojeEmBrasilia,
+} from "@/lib/pagamento/asaas";
+import { apagarEventoDoHorario, desconectarGoogle, sincronizarHorario } from "@/lib/google/agenda";
+import { buildDemoAppointments, buildDemoConversations, lastAt } from "@/lib/mock-data";
+import type {
+  Appointment,
+  AppointmentStatus,
+  BotPersona,
+  ConversationStatus,
+  Integrations,
+  KnowledgeBase,
+} from "@/lib/types";
+
+type Resultado = { ok: true } | { ok: false; erro: string };
+
+const FALHOU = "Não foi possível salvar no servidor. Confira a internet e tente de novo.";
+const SEM_SESSAO = "Sua sessão expirou. Entre de novo para continuar.";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const texto = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+
+
+async function comNegocio(fn: (negocioId: string) => Promise<Resultado | void>): Promise<Resultado> {
+  try {
+    const atual = await meuNegocio();
+    if (!atual) return { ok: false, erro: SEM_SESSAO };
+    return (await fn(atual.negocio.id)) ?? { ok: true };
+  } catch (e) {
+    console.error("[painel]", e);
+    return { ok: false, erro: FALHOU };
+  }
+}
+
+export async function carregarPainel(): Promise<DadosPainel | null> {
+  const atual = await meuNegocio();
+  return atual ? dadosDoPainel(atual.negocio) : null;
+}
+
+export async function salvarConhecimento(kb: KnowledgeBase): Promise<Resultado> {
+  if (!kb || typeof kb !== "object" || !cabe(kb)) return { ok: false, erro: "As informações do negócio passaram do tamanho permitido." };
+  return comNegocio(async (id) => {
+    const nome = texto(kb.businessName, 120).trim();
+    await db()
+      .update(negocios)
+      .set({ conhecimento: kb, ...(nome ? { nome } : {}), atualizadoEm: new Date() })
+      .where(eq(negocios.id, id));
+  });
+}
+
+export async function salvarPersona(p: BotPersona): Promise<Resultado> {
+  if (!p || typeof p !== "object" || !cabe(p, 50_000)) return { ok: false, erro: "O jeito de falar passou do tamanho permitido." };
+  return comNegocio(async (id) => {
+    await db().update(negocios).set({ persona: p, atualizadoEm: new Date() }).where(eq(negocios.id, id));
+  });
+}
+
+
+// ---- Conversas -------------------------------------------------------------
+
+export async function marcarLida(conversaId: string): Promise<Resultado> {
+  if (!UUID.test(conversaId)) return { ok: false, erro: FALHOU };
+  return comNegocio(async (id) => {
+    await db()
+      .update(conversas)
+      .set({ naoLidas: 0 })
+      .where(and(eq(conversas.id, conversaId), eq(conversas.negocioId, id)));
+  });
+}
+
+const STATUS_CONVERSA: ConversationStatus[] = ["bot", "humano", "encerrada"];
+
+export async function mudarStatusConversa(conversaId: string, status: ConversationStatus): Promise<Resultado> {
+  if (!UUID.test(conversaId) || !STATUS_CONVERSA.includes(status)) return { ok: false, erro: FALHOU };
+  return comNegocio(async (id) => {
+    await db()
+      .update(conversas)
+      .set({ status, atualizadoEm: new Date() })
+      .where(and(eq(conversas.id, conversaId), eq(conversas.negocioId, id)));
+  });
+}
+
+// Resposta escrita por alguém da equipe. A conversa passa para "humano":
+// a assistente para de responder até alguém devolver para ela.
+export async function enviarMensagemDaEquipe(conversaId: string, msg: { id: string; text: string; at: string }): Promise<Resultado> {
+  const corpo = texto(msg.text, 4000).trim();
+  if (!UUID.test(conversaId) || !UUID.test(msg.id) || !corpo) return { ok: false, erro: FALHOU };
+  return comNegocio(async (id) => {
+    const [conv] = await db()
+      .select({ id: conversas.id, waId: conversas.waId, numeroId: negocios.whatsappNumeroId })
+      .from(conversas)
+      .innerJoin(negocios, eq(negocios.id, conversas.negocioId))
+      .where(and(eq(conversas.id, conversaId), eq(conversas.negocioId, id)))
+      .limit(1);
+    if (!conv) return { ok: false, erro: "Essa conversa não existe mais." };
+    // Conversa que veio do WhatsApp: a resposta vai para o cliente de verdade.
+    let externoId: string | null = null;
+    if (conv.waId && conv.numeroId) {
+      const envio = await enviarTexto(conv.numeroId, conv.waId, corpo);
+      if (!envio.ok) {
+        console.error("[whatsapp] resposta da equipe", envio.erro);
+        return {
+          ok: false,
+          erro: foraDaJanela(envio.codigo)
+            ? "O cliente não escreve há mais de 24 horas, e o WhatsApp só deixa responder dentro desse prazo. A mensagem não foi enviada."
+            : "O WhatsApp não aceitou a mensagem agora. Ela não foi enviada; tente de novo.",
+        };
+      }
+      externoId = envio.id;
+    }
+    await db().insert(mensagens).values({ id: msg.id, conversaId, autor: "atendente", texto: corpo, externoId });
+    await db().update(conversas).set({ status: "humano", atualizadoEm: new Date() }).where(eq(conversas.id, conversaId));
+  });
+}
+
+// ---- Agenda ----------------------------------------------------------------
+
+const STATUS_AGENDA: AppointmentStatus[] = ["confirmado", "pendente", "cancelado"];
+
+export async function salvarAgendamento(a: Appointment): Promise<Resultado> {
+  const inicio = new Date(a?.start);
+  if (!a || !UUID.test(a.id) || Number.isNaN(inicio.getTime()) || !texto(a.clientName, 120).trim()) {
+    return { ok: false, erro: "Confira o nome do cliente e o horário do agendamento." };
+  }
+  const valores = {
+    clienteNome: texto(a.clientName, 120).trim(),
+    telefone: texto(a.phone, 40),
+    servico: texto(a.serviceName, 120),
+    inicio,
+    duracaoMin: Math.min(Math.max(Math.round(Number(a.durationMin) || 30), 5), 600),
+    status: STATUS_AGENDA.includes(a.status) ? a.status : "confirmado",
+    origem: a.source === "bot" ? ("bot" as const) : ("manual" as const),
+    observacoes: texto(a.notes, 2000),
+  };
+  return comNegocio(async (id) => {
+    // Cria ou atualiza pelo id, mas só se o horário for deste negócio.
+    await db()
+      .insert(agendamentos)
+      .values({ id: a.id, negocioId: id, ...valores })
+      .onConflictDoUpdate({
+        target: agendamentos.id,
+        // Mudou o horário: o lembrete de véspera vale de novo.
+        set: { ...valores, atualizadoEm: new Date(), lembreteEnviadoEm: sql`case when ${agendamentos.inicio} = ${inicio.toISOString()}::timestamptz then ${agendamentos.lembreteEnviadoEm} end` },
+        setWhere: eq(agendamentos.negocioId, id),
+      });
+    // O Google Agenda acompanha depois da resposta, sem atrasar o painel.
+    after(() => sincronizarHorario(id, a.id));
+  });
+}
+
+export async function removerAgendamento(agendamentoId: string): Promise<Resultado> {
+  if (!UUID.test(agendamentoId)) return { ok: false, erro: FALHOU };
+  return comNegocio(async (id) => {
+    const [apagado] = await db()
+      .delete(agendamentos)
+      .where(and(eq(agendamentos.id, agendamentoId), eq(agendamentos.negocioId, id)))
+      .returning({ googleEventoId: agendamentos.googleEventoId });
+    const evento = apagado?.googleEventoId;
+    if (evento) after(() => apagarEventoDoHorario(id, evento));
+  });
+}
+
+// Enquanto a assistente não está no WhatsApp, a conta pode ganhar conversas
+// e horários de exemplo para ver o painel funcionando. Tudo é gerado aqui no
+// servidor e gravado de uma vez, sem nada vindo do navegador.
+export async function criarExemplos(): Promise<Resultado> {
+  const convs = buildDemoConversations();
+  const agenda = buildDemoAppointments();
+  return comNegocio(async (id) => {
+    // Exemplos são para ver o painel funcionando: 3 vezes por dia basta.
+    if (!(await dentroDoLimite(`exemplos:${id}`, 3, 86400))) return { ok: false, erro: "Os exemplos já foram adicionados hoje. Tente de novo amanhã." };
+    await db().transaction(async (tx) => {
+      await tx.insert(conversas).values(
+        convs.map((c) => ({
+          id: c.id,
+          negocioId: id,
+          contatoNome: c.contactName,
+          telefone: c.phone,
+          status: c.status,
+          naoLidas: c.unread,
+          etiquetas: c.tags,
+          atualizadoEm: new Date(lastAt(c) || Date.now()),
+        })),
+      );
+      await tx.insert(mensagens).values(
+        convs.flatMap((c) =>
+          c.messages.map((m) => ({ id: m.id, conversaId: c.id, autor: m.from, texto: m.text, enviadaEm: new Date(m.at) })),
+        ),
+      );
+      await tx.insert(agendamentos).values(
+        agenda.map((a) => ({
+          id: a.id,
+          negocioId: id,
+          clienteNome: a.clientName,
+          telefone: a.phone,
+          servico: a.serviceName,
+          inicio: new Date(a.start),
+          duracaoMin: a.durationMin,
+          status: a.status,
+          origem: a.source,
+          observacoes: a.notes,
+        })),
+      );
+    });
+  });
+}
+
+// ---- WhatsApp ----------------------------------------------------------------
+
+// Liga o número do WhatsApp (pelo ID que aparece no painel da Meta, em
+// WhatsApp > Configuração da API) a este negócio.
+export async function conectarWhatsapp(numeroId: string, numero: string): Promise<Resultado> {
+  const id = numeroId.trim();
+  if (!/^\d{6,20}$/.test(id)) return { ok: false, erro: "O ID do número tem só dígitos. Copie do painel da Meta, em WhatsApp > Configuração da API." };
+  const exibicao = texto(numero, 40).trim();
+  return comNegocio(async (negocioId) => {
+    const [outro] = await db().select({ id: negocios.id }).from(negocios).where(eq(negocios.whatsappNumeroId, id)).limit(1);
+    if (outro && outro.id !== negocioId) return { ok: false, erro: "Esse número já está ligado a outra conta." };
+    const [atual] = await db().select({ integracoes: negocios.integracoes }).from(negocios).where(eq(negocios.id, negocioId)).limit(1);
+    const integracoes: Integrations = {
+      googleCalendar: atual?.integracoes?.googleCalendar ?? { connected: false, email: null },
+      whatsapp: { connected: true, number: exibicao || id },
+    };
+    await db().update(negocios).set({ whatsappNumeroId: id, integracoes, atualizadoEm: new Date() }).where(eq(negocios.id, negocioId));
+  });
+}
+
+export async function desconectarWhatsapp(): Promise<Resultado> {
+  return comNegocio(async (negocioId) => {
+    const [atual] = await db().select({ integracoes: negocios.integracoes }).from(negocios).where(eq(negocios.id, negocioId)).limit(1);
+    const integracoes: Integrations = {
+      googleCalendar: atual?.integracoes?.googleCalendar ?? { connected: false, email: null },
+      whatsapp: { connected: false, number: null },
+    };
+    await db().update(negocios).set({ whatsappNumeroId: null, integracoes, atualizadoEm: new Date() }).where(eq(negocios.id, negocioId));
+  });
+}
+
+// ---- Google Agenda ---------------------------------------------------------------
+// Conectar é pelo navegador (/api/google/conectar), porque passa pela tela do Google.
+
+export async function desconectarGoogleAgenda(): Promise<Resultado> {
+  return comNegocio(async (negocioId) => {
+    await desconectarGoogle(negocioId, true);
+  });
+}
+
+// ---- Teste grátis --------------------------------------------------------------
+// A assistente passa a atender no WhatsApp por 7 dias. Pede um e-mail e um
+// WhatsApp de contato; cada WhatsApp ganha um teste só.
+
+export async function comecarTeste(email: string, whatsapp: string): Promise<Resultado> {
+  const e = texto(email, 200).trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return { ok: false, erro: "Confira o e-mail." };
+  const w = whatsappValido(texto(whatsapp, 40));
+  if (!w) return { ok: false, erro: "Confira o WhatsApp: DDD e número, como (11) 91234-5678." };
+  return comNegocio(async (negocioId) => {
+    const [outro] = await db().select({ id: negocios.id }).from(negocios).where(eq(negocios.contatoWhatsapp, w)).limit(1);
+    if (outro && outro.id !== negocioId) return { ok: false, erro: "Esse WhatsApp já foi usado em outro teste grátis." };
+    const [feito] = await db()
+      .update(negocios)
+      .set({ contatoEmail: e, contatoWhatsapp: w, testeAte: new Date(Date.now() + DIAS_DE_TESTE * 864e5), atualizadoEm: new Date() })
+      // Só uma vez por conta: quem já testou ou já assinou não recomeça.
+      .where(and(eq(negocios.id, negocioId), isNull(negocios.testeAte), isNull(negocios.assinaturaAte)))
+      .returning({ id: negocios.id });
+    if (!feito) return { ok: false, erro: "O teste grátis desta conta já foi usado." };
+  });
+}
+
+// ---- Assinatura (Asaas) -----------------------------------------------------------
+// Assinar cria o cliente e a assinatura no Asaas e devolve o link da fatura,
+// onde a pessoa paga por Pix, boleto ou cartão. Quem libera a assistente é o
+// webhook (/api/pagamento/webhook), quando o pagamento cai.
+
+type ComLink = { ok: true; url: string | null } | { ok: false; erro: string };
+
+const SEM_PAGAMENTO = "O pagamento pelo site ainda não está disponível. Fale com a gente pelo WhatsApp.";
+const ASAAS_FALHOU = "Não foi possível abrir o pagamento agora. Tente de novo em alguns minutos.";
+const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// A primeira fatura pode levar uns segundos para aparecer depois de criar a assinatura.
+async function linkDaFatura(assinaturaId: string, tentativas = 1) {
+  for (let i = 0; i < tentativas; i++) {
+    const url = await faturaEmAberto(assinaturaId);
+    if (url) return url;
+    if (i < tentativas - 1) await espera(1500);
+  }
+  return null;
+}
+
+export async function assinar(cpfCnpj: string): Promise<ComLink> {
+  if (!asaasConfigurado()) return { ok: false, erro: SEM_PAGAMENTO };
+  const doc = cpfCnpjValido(texto(cpfCnpj, 30));
+  if (!doc) return { ok: false, erro: "Confira o CPF ou CNPJ." };
+  try {
+    const atual = await meuNegocio();
+    if (!atual) return { ok: false, erro: SEM_SESSAO };
+    const { user, negocio } = atual;
+    // Cada clique cria coisas no Asaas: até 10 por hora.
+    if (!(await dentroDoLimite(`assinar:${negocio.id}`, 10, 3600))) return { ok: false, erro: "Muitas tentativas seguidas. Espere alguns minutos e tente de novo." };
+    if (negocio.asaasAssinaturaId) return { ok: true, url: await linkDaFatura(negocio.asaasAssinaturaId) };
+
+    const nomeDaPessoa = (user.user_metadata as { name?: string; full_name?: string }).name || (user.user_metadata as { full_name?: string }).full_name;
+    const cliente =
+      negocio.asaasClienteId ??
+      (await criarCliente({
+        // CNPJ: no nome do negócio. CPF: no nome da pessoa.
+        nome: (doc.length === 14 ? negocio.nome : nomeDaPessoa || negocio.nome).slice(0, 100),
+        cpfCnpj: doc,
+        email: negocio.contatoEmail ?? user.email ?? "",
+        celular: negocio.contatoWhatsapp,
+        negocioId: negocio.id,
+      }));
+    if (!negocio.asaasClienteId) await db().update(negocios).set({ asaasClienteId: cliente }).where(eq(negocios.id, negocio.id));
+
+    // Quem ainda tem dias pagos (cancelou e voltou) só paga quando eles acabarem.
+    const hoje = hojeEmBrasilia();
+    const pagoAte = situacaoDaAssinatura(null, negocio.assinaturaAte).situacao === "ativa" ? negocio.assinaturaAte! : null;
+    const primeiroVencimento = pagoAte
+      ? new Date(pagoAte.getTime() - FOLGA_DIAS * 864e5).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })
+      : hoje;
+
+    const assinatura = await criarAssinatura({
+      cliente,
+      valor: PLANO.preco,
+      negocioId: negocio.id,
+      descricao: `Plano ${BRAND.name}: assistente de atendimento no WhatsApp`,
+      primeiroVencimento: primeiroVencimento > hoje ? primeiroVencimento : hoje,
+    });
+    // Dois cliques ao mesmo tempo: fica a primeira assinatura, a outra é cancelada.
+    const [gravou] = await db()
+      .update(negocios)
+      .set({ asaasAssinaturaId: assinatura, atualizadoEm: new Date() })
+      .where(and(eq(negocios.id, negocio.id), isNull(negocios.asaasAssinaturaId)))
+      .returning({ id: negocios.id });
+    if (!gravou) {
+      await cancelarAssinatura(assinatura);
+      const [n] = await db().select({ a: negocios.asaasAssinaturaId }).from(negocios).where(eq(negocios.id, negocio.id)).limit(1);
+      return { ok: true, url: n?.a ? await linkDaFatura(n.a) : null };
+    }
+    return { ok: true, url: await linkDaFatura(assinatura, 4) };
+  } catch (e) {
+    console.error("[asaas] assinar", e);
+    return { ok: false, erro: ASAAS_FALHOU };
+  }
+}
+
+export async function abrirFatura(): Promise<ComLink> {
+  if (!asaasConfigurado()) return { ok: false, erro: SEM_PAGAMENTO };
+  try {
+    const atual = await meuNegocio();
+    if (!atual) return { ok: false, erro: SEM_SESSAO };
+    const id = atual.negocio.asaasAssinaturaId;
+    return { ok: true, url: id ? await linkDaFatura(id) : null };
+  } catch (e) {
+    console.error("[asaas] fatura", e);
+    return { ok: false, erro: ASAAS_FALHOU };
+  }
+}
+
+// Para a cobrança. Os dias já pagos continuam valendo até o fim.
+export async function cancelarAssinaturaAtual(): Promise<Resultado> {
+  if (!asaasConfigurado()) return { ok: false, erro: SEM_PAGAMENTO };
+  return comNegocio(async (negocioId) => {
+    const [n] = await db().select({ a: negocios.asaasAssinaturaId }).from(negocios).where(eq(negocios.id, negocioId)).limit(1);
+    if (!n?.a) return;
+    await cancelarAssinatura(n.a);
+    await db().update(negocios).set({ asaasAssinaturaId: null, atualizadoEm: new Date() }).where(eq(negocios.id, negocioId));
+  });
+}
+
+// ---- Avisos no aparelho ---------------------------------------------------------
+// O navegador pede permissão, gera a inscrição e manda para cá.
+
+export async function ligarAvisos(insc: { endpoint: string; keys?: { p256dh?: string; auth?: string } }): Promise<Resultado> {
+  if (!avisosConfigurados()) return { ok: false, erro: "Os avisos ainda não estão disponíveis neste servidor." };
+  const endpoint = texto(insc?.endpoint, 1000);
+  const p256dh = texto(insc?.keys?.p256dh, 200);
+  const auth = texto(insc?.keys?.auth, 100);
+  let valido = false;
+  try {
+    valido = new URL(endpoint).protocol === "https:";
+  } catch {}
+  if (!valido || !/^[\w-]+$/.test(p256dh) || !/^[\w-]+$/.test(auth)) return { ok: false, erro: "O navegador mandou uma inscrição inválida. Tente de novo." };
+  return comNegocio(async (negocioId) => {
+    const [{ total }] = await db().select({ total: sql<number>`count(*)::int` }).from(avisosPush).where(eq(avisosPush.negocioId, negocioId));
+    if (total >= 20) return { ok: false, erro: "Já são 20 aparelhos recebendo avisos. Desligue em algum antes." };
+    await db()
+      .insert(avisosPush)
+      .values({ negocioId, endpoint, p256dh, auth })
+      .onConflictDoUpdate({ target: avisosPush.endpoint, set: { negocioId, p256dh, auth } });
+  });
+}
+
+export async function desligarAvisos(endpoint: string): Promise<Resultado> {
+  return comNegocio(async (negocioId) => {
+    await db().delete(avisosPush).where(and(eq(avisosPush.endpoint, texto(endpoint, 1000)), eq(avisosPush.negocioId, negocioId)));
+  });
+}
+
+export async function testarAviso(): Promise<Resultado> {
+  return comNegocio(async (negocioId) => {
+    if (!(await dentroDoLimite(`aviso-teste:${negocioId}`, 5, 600))) return { ok: false, erro: "Espere alguns minutos para testar de novo." };
+    await avisarDono(negocioId, { titulo: "Avisos ligados", corpo: "É assim que você vai saber quando um cliente precisar de você.", url: "/painel", etiqueta: "teste" });
+  });
+}

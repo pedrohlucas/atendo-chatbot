@@ -1,10 +1,10 @@
 @import "tailwindcss";
 
 /*
-  Identidade "mesa da recepção":
-  tinta  = caneta azul da agenda de papel (cor de ação e marca)
-  papel  = fundo; folha = superfícies; pauta = linhas e bordas
-  marca  = marca-texto amarelo, reservado para o que espera por você
+  Identidade Atenddo: petróleo e coral.
+  tinta  = verde-petróleo (cor de ação e marca)
+  papel  = fundo creme; folha = superfícies; pauta = linhas e bordas
+  marca  = marca-texto coral, reservado para o que espera por você
 */
 @theme inline {
   --font-sans: var(--font-atkinson);
@@ -13,19 +13,19 @@
 /* Cores como variáveis (não inline): o tema escuro só redefine os valores. */
 @theme {
 
-  --color-brand-50: #eef2fb;
-  --color-brand-100: #dce5f6;
-  --color-brand-200: #b9c9ec;
-  --color-brand-500: #3555b5;
-  --color-brand-600: #233d91;
-  --color-brand-700: #1b2f72;
-  --color-brand-900: #111d47;
+  --color-brand-50: #ecf5f3;
+  --color-brand-100: #d5eae6;
+  --color-brand-200: #a9d3cb;
+  --color-brand-500: #2a7f75;
+  --color-brand-600: #12605a;
+  --color-brand-700: #0f4c4a;
+  --color-brand-900: #08302e;
 
-  --color-papel: #f6f8fb;
-  --color-pauta: #dde4ef;
-  --color-grafite: #1b2333;
-  --color-grafite-2: #5b6577;
-  --color-marca: #ffe15a;
+  --color-papel: #fbf7f0;
+  --color-pauta: #e6e1d8;
+  --color-grafite: #182a29;
+  --color-grafite-2: #5a6866;
+  --color-marca: #ffab93;
   --color-folha: #ffffff;
 
   /* Conversa no estilo WhatsApp */
@@ -42,30 +42,30 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --color-brand-50: #172242;
-  --color-brand-100: #1f2d55;
-  --color-brand-200: #2e4178;
-  --color-brand-500: #3f5fc8;
-  --color-brand-600: #4766cc;
-  --color-brand-700: #a9bdf7;
-  --color-brand-900: #dbe4fd;
+  --color-brand-50: #102624;
+  --color-brand-100: #15322f;
+  --color-brand-200: #1e4743;
+  --color-brand-500: #2f8f84;
+  --color-brand-600: #34a092;
+  --color-brand-700: #9ad8cd;
+  --color-brand-900: #d6f1ec;
 
-  --color-papel: #0f141d;
-  --color-folha: #161c28;
-  --color-pauta: #283143;
-  --color-grafite: #e6eaf2;
-  --color-grafite-2: #9aa4b8;
-  --color-marca: #8a6f12;
+  --color-papel: #0d1514;
+  --color-folha: #141f1e;
+  --color-pauta: #24332f;
+  --color-grafite: #e5efec;
+  --color-grafite-2: #98aaa6;
+  --color-marca: #8f3d27;
 
-  --color-slate-50: #1a2130;
-  --color-slate-100: #1f2737;
-  --color-slate-200: #283143;
-  --color-slate-300: #3a4458;
-  --color-slate-400: #6c7689;
-  --color-slate-500: #9aa4b8;
-  --color-slate-600: #b3bccb;
-  --color-slate-700: #ccd3df;
-  --color-slate-900: #eef1f6;
+  --color-slate-50: #162120;
+  --color-slate-100: #1b2726;
+  --color-slate-200: #24332f;
+  --color-slate-300: #354642;
+  --color-slate-400: #677975;
+  --color-slate-500: #98aaa6;
+  --color-slate-600: #b2c2be;
+  --color-slate-700: #cbd8d5;
+  --color-slate-900: #eef4f2;
 
   --color-emerald-50: #10291f;
   --color-emerald-200: #1d4d39;
@@ -84,6 +84,7 @@
 html {
   /* A barra de salvar é fixa no rodapé: o campo em foco não fica escondido atrás dela. */
   scroll-padding-bottom: 5rem;
+  scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -121,5 +122,17 @@ body {
     transition: none !important;
     animation: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Balão de conversa chegando (história do dia na landing). */
+@keyframes balao {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
