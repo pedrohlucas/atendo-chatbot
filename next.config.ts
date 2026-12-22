@@ -36,7 +36,11 @@ const cabecalhos = [
 const nextConfig: NextConfig = {
   poweredByHeader: false, // não conta para ninguém que o site é Next.js
   async headers() {
-    return [{ source: "/:path*", headers: cabecalhos }];
+    return [
+      { source: "/:path*", headers: cabecalhos },
+      // O service worker precisa estar sempre atualizado.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
+    ];
   },
   cacheComponents: true,
   partialPrefetching: true,

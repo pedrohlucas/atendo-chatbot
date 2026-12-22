@@ -1,0 +1,1 @@
+ALTER TABLE "agendamentos" ADD COLUMN "lembrete_enviado_em" timestamp with time zone;

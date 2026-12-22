@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button, Card, CardHeader, ConfirmDialog, Field, Input, PageHeader } from "@/components/ui";
 import { atualizarNome } from "@/lib/acoes-conta";
 import { CartaoAssinatura } from "@/components/painel/assinatura";
+import { CartaoAvisos } from "@/components/painel/avisos";
 import { usePanel } from "@/lib/store";
 import type { Account } from "@/lib/types";
 
@@ -51,6 +52,8 @@ export default function AccountPage() {
         </Card>
 
         <CartaoAssinatura />
+
+        {conta && <CartaoAvisos />}
 
         <Card>
           <CardHeader

@@ -3,14 +3,15 @@
 // O que o painel grava no servidor. Cada ação confere quem está logado e só
 // mexe no negócio dessa pessoa: o id que vem do navegador nunca basta sozinho.
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { db } from "@/db";
-import { agendamentos, conversas, mensagens, negocios } from "@/db/schema";
+import { agendamentos, avisosPush, conversas, mensagens, negocios } from "@/db/schema";
 import { dadosDoPainel, meuNegocio, type DadosPainel } from "@/db/painel";
 import { enviarTexto, foraDaJanela } from "@/lib/whatsapp/api";
 import { cabe } from "@/lib/tamanho";
 import { dentroDoLimite } from "@/lib/limite";
+import { avisarDono, avisosConfigurados } from "@/lib/avisos";
 import { DIAS_DE_TESTE, cpfCnpjValido, situacaoDaAssinatura, whatsappValido } from "@/lib/assinatura";
 import { BRAND, PLANO } from "@/lib/brand";
 import {
@@ -160,7 +161,8 @@ export async function salvarAgendamento(a: Appointment): Promise<Resultado> {
       .values({ id: a.id, negocioId: id, ...valores })
       .onConflictDoUpdate({
         target: agendamentos.id,
-        set: { ...valores, atualizadoEm: new Date() },
+        // Mudou o horário: o lembrete de véspera vale de novo.
+        set: { ...valores, atualizadoEm: new Date(), lembreteEnviadoEm: sql`case when ${agendamentos.inicio} = ${inicio.toISOString()}::timestamptz then ${agendamentos.lembreteEnviadoEm} end` },
         setWhere: eq(agendamentos.negocioId, id),
       });
     // O Google Agenda acompanha depois da resposta, sem atrasar o painel.
@@ -386,5 +388,41 @@ export async function cancelarAssinaturaAtual(): Promise<Resultado> {
     if (!n?.a) return;
     await cancelarAssinatura(n.a);
     await db().update(negocios).set({ asaasAssinaturaId: null, atualizadoEm: new Date() }).where(eq(negocios.id, negocioId));
+  });
+}
+
+// ---- Avisos no aparelho ---------------------------------------------------------
+// O navegador pede permissão, gera a inscrição e manda para cá.
+
+export async function ligarAvisos(insc: { endpoint: string; keys?: { p256dh?: string; auth?: string } }): Promise<Resultado> {
+  if (!avisosConfigurados()) return { ok: false, erro: "Os avisos ainda não estão disponíveis neste servidor." };
+  const endpoint = texto(insc?.endpoint, 1000);
+  const p256dh = texto(insc?.keys?.p256dh, 200);
+  const auth = texto(insc?.keys?.auth, 100);
+  let valido = false;
+  try {
+    valido = new URL(endpoint).protocol === "https:";
+  } catch {}
+  if (!valido || !/^[\w-]+$/.test(p256dh) || !/^[\w-]+$/.test(auth)) return { ok: false, erro: "O navegador mandou uma inscrição inválida. Tente de novo." };
+  return comNegocio(async (negocioId) => {
+    const [{ total }] = await db().select({ total: sql<number>`count(*)::int` }).from(avisosPush).where(eq(avisosPush.negocioId, negocioId));
+    if (total >= 20) return { ok: false, erro: "Já são 20 aparelhos recebendo avisos. Desligue em algum antes." };
+    await db()
+      .insert(avisosPush)
+      .values({ negocioId, endpoint, p256dh, auth })
+      .onConflictDoUpdate({ target: avisosPush.endpoint, set: { negocioId, p256dh, auth } });
+  });
+}
+
+export async function desligarAvisos(endpoint: string): Promise<Resultado> {
+  return comNegocio(async (negocioId) => {
+    await db().delete(avisosPush).where(and(eq(avisosPush.endpoint, texto(endpoint, 1000)), eq(avisosPush.negocioId, negocioId)));
+  });
+}
+
+export async function testarAviso(): Promise<Resultado> {
+  return comNegocio(async (negocioId) => {
+    if (!(await dentroDoLimite(`aviso-teste:${negocioId}`, 5, 600))) return { ok: false, erro: "Espere alguns minutos para testar de novo." };
+    await avisarDono(negocioId, { titulo: "Avisos ligados", corpo: "É assim que você vai saber quando um cliente precisar de você.", url: "/painel", etiqueta: "teste" });
   });
 }

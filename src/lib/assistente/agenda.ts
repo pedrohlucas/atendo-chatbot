@@ -212,7 +212,7 @@ export async function remarcarHorario(
     if (choca(ini, a.duracaoMin, await ocupados(tx, negocioId, ini, new Date(ini.getTime() + a.duracaoMin * 60_000), a.id))) {
       return "Não remarquei: o novo horário está ocupado. Consulte os horários livres e ofereça outro.";
     }
-    await tx.update(agendamentos).set({ inicio: ini, atualizadoEm: new Date() }).where(eq(agendamentos.id, a.id));
+    await tx.update(agendamentos).set({ inicio: ini, atualizadoEm: new Date(), lembreteEnviadoEm: null }).where(eq(agendamentos.id, a.id));
     return { id: a.id, texto: `Remarcado: ${a.servico} de ${a.clienteNome} agora é em ${diaPorExtenso(ini)}, às ${p.hora}.` };
   });
   if (typeof r === "string") return r;

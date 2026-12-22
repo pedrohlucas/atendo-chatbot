@@ -9,7 +9,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 // WHATSAPP_VERIFY_TOKEN: senha que você inventa e repete no painel da Meta.
 
 const VERSAO = process.env.WHATSAPP_API_VERSION || "v23.0";
-const GRAPH = `https://graph.facebook.com/${VERSAO}`;
+const GRAPH = process.env.WHATSAPP_GRAPH_URL || `https://graph.facebook.com/${VERSAO}`; // a troca serve só para testes
 
 export const whatsappConfigurado = () => Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_APP_SECRET);
 
@@ -48,6 +48,17 @@ export function enviarTexto(numeroId: string, para: string, texto: string) {
   return chamar(numeroId, { recipient_type: "individual", to: para, type: "text", text: { preview_url: false, body: texto.slice(0, 4096) } });
 }
 
+// Modelo aprovado pela Meta: o único jeito de escrever para quem não mandou
+// mensagem nas últimas 24 horas. Cada parâmetro preenche um {{n}} do corpo.
+export function enviarModelo(numeroId: string, para: string, nome: string, parametros: string[]) {
+  return chamar(numeroId, {
+    recipient_type: "individual",
+    to: para,
+    type: "template",
+    template: { name: nome, language: { code: "pt_BR" }, components: [{ type: "body", parameters: parametros.map((text) => ({ type: "text", text })) }] },
+  });
+}
+
 // Marca a mensagem do cliente como lida (os tiques azuis).
 export async function marcarComoLida(numeroId: string, mensagemId: string) {
   await chamar(numeroId, { status: "read", message_id: mensagemId }).catch(() => undefined);
@@ -56,3 +67,23 @@ export async function marcarComoLida(numeroId: string, mensagemId: string) {
 // Erro 131047: passou a janela de 24 horas desde a última mensagem do cliente.
 // Fora dela, o WhatsApp só deixa mandar modelos aprovados.
 export const foraDaJanela = (codigo?: number) => codigo === 131047;
+
+// Áudio, foto etc. chegam só com um ID: primeiro se pede o endereço do arquivo,
+// depois se baixa com o mesmo token. Arquivos acima de maxBytes são recusados.
+export async function baixarMidia(midiaId: string, maxBytes: number): Promise<{ dados: Blob; tipo: string } | null> {
+  const token = process.env.WHATSAPP_TOKEN;
+  if (!token) return null;
+  const auth = { authorization: `Bearer ${token}` };
+  try {
+    const r = await fetch(`${GRAPH}/${encodeURIComponent(midiaId)}`, { headers: auth, signal: AbortSignal.timeout(10_000) });
+    const info = (await r.json().catch(() => ({}))) as { url?: string; mime_type?: string; file_size?: number };
+    if (!r.ok || !info.url || (info.file_size ?? 0) > maxBytes) return null;
+    const arq = await fetch(info.url, { headers: auth, signal: AbortSignal.timeout(20_000) });
+    if (!arq.ok) return null;
+    const dados = await arq.blob();
+    if (dados.size === 0 || dados.size > maxBytes) return null;
+    return { dados, tipo: info.mime_type ?? dados.type };
+  } catch {
+    return null;
+  }
+}
