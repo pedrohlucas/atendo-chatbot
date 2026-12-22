@@ -11,7 +11,7 @@ self.addEventListener("push", (evento) => {
       body: d.corpo || "",
       tag: d.etiqueta,
       renotify: Boolean(d.etiqueta),
-      icon: "/favicon.ico",
+      icon: "/icones/192.png",
       data: { url: d.url || "/painel" },
     }),
   );

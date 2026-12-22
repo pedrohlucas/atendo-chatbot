@@ -4,13 +4,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Dialog } from "@/components/ui";
-import { BRAND } from "@/lib/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Sidebar } from "@/components/painel/sidebar";
 import { AvisoAssinatura } from "@/components/painel/assinatura";
 import { minhaConta } from "@/lib/acoes-conta";
 import { clearDraft, draftToKnowledge, loadDraft } from "@/lib/onboarding-draft";
 import { usePanel, useHydrated } from "@/lib/store";
+import { Logo } from "@/components/logo";
 
 export function PanelShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -123,7 +123,7 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
           <button onClick={() => setMobileOpen(true)} className="rounded-md p-2 text-slate-600 hover:bg-slate-100" aria-label="Abrir menu" aria-expanded={mobileOpen}>
             <Menu className="h-5 w-5" />
           </button>
-          <span translate="no" className="ml-2 flex-1 font-extrabold text-brand-700">{BRAND.name}</span>
+          <span className="ml-2 flex-1"><Logo className="h-6" /></span>
           <ThemeToggle />
         </header>
         {/*

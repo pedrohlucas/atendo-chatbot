@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ETAPAS, contasDoFunil, souAdmin, type ContaDoFunil, type Etapa } from "@/db/admin";
 import { BRAND, PLANO } from "@/lib/brand";
+import { Logo } from "@/components/logo";
 
 // Administração do Atenddo: o funil das contas e quem chamar em cada etapa.
 // Só para os e-mails em ADMIN_EMAILS; para o resto, a página não existe.
@@ -91,8 +92,8 @@ async function Funil({ searchParams }: { searchParams: PageProps<"/admin">["sear
     <div className="min-h-screen">
       <header className="border-b border-pauta bg-folha">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
-          <p>
-            <span translate="no" className="font-extrabold text-brand-700">{BRAND.name}</span> <span className="text-grafite-2">administração</span>
+          <p className="flex items-center gap-3">
+            <Logo className="h-7" /> <span className="text-grafite-2">administração</span>
           </p>
           <Link href="/painel" className="text-sm font-bold text-brand-700 hover:underline">Ir para o meu painel</Link>
         </div>

@@ -13,12 +13,12 @@ import {
   Settings,
   Sparkles,
 } from "lucide-react";
-import { BRAND } from "@/lib/brand";
 import { usePanel } from "@/lib/store";
 import { atendendo } from "@/lib/assinatura";
 import { sair } from "@/lib/acoes-conta";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Logo } from "@/components/logo";
 
 type Item = { href: string; label: string; icon: React.ElementType; badge?: "unread" };
 
@@ -63,7 +63,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="Painel" className="flex h-full flex-col bg-folha">
       <div className="px-5 pb-4 pt-5">
-        <p translate="no" className="text-lg font-extrabold tracking-[-0.02em] text-brand-700">{BRAND.name}</p>
+        <Logo className="h-7" />
         <Link
           href="/painel/bot"
           onClick={onNavigate}

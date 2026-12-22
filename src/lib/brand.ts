@@ -25,3 +25,10 @@ export const WHATSAPP_VENDAS = "";
 const MENSAGEM_VENDAS = `Olá! Vi o site da ${BRAND.name} e quero saber o valor para o meu negócio.`;
 export const linkWhatsappVendas = () =>
   WHATSAPP_VENDAS ? `https://wa.me/${WHATSAPP_VENDAS}?text=${encodeURIComponent(MENSAGEM_VENDAS)}` : null;
+
+// Contato que aparece nos Termos e na Política de Privacidade (pedidos sobre
+// dados pessoais chegam aqui).
+export const CONTATO_EMAIL = "atenddochat@gmail.com";
+// Razão social e CNPJ, quando houver empresa aberta. Vazio: as páginas legais
+// mostram só o nome do produto e o contato.
+export const EMPRESA = "";

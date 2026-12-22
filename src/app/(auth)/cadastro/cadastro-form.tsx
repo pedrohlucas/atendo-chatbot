@@ -98,6 +98,10 @@ export function CadastroForm({ google }: { google: boolean }) {
         </Field>
         <p ref={errorRef} tabIndex={-1} aria-live="polite" className="text-sm text-red-600 outline-none">{error}</p>
         <Button type="submit" className="w-full" disabled={enviando}>{enviando ? "Criando conta…" : "Criar conta"}</Button>
+        <p className="text-xs text-grafite-2">
+          Ao criar a conta, você concorda com os <Link href="/termos" className="underline hover:text-brand-700">Termos de Uso</Link> e a{" "}
+          <Link href="/privacidade" className="underline hover:text-brand-700">Política de Privacidade</Link>.
+        </p>
       </form>
 
       <p className="mt-6 text-center text-sm text-slate-500">

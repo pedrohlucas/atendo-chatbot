@@ -1,5 +1,6 @@
 import { ThemeToggle } from "@/components/theme-toggle";
-import { BRAND } from "@/lib/brand";
+import Link from "next/link";
+import { Logo } from "@/components/logo";
 
 const EXAMPLE: { from: "cliente" | "assistente"; text: string; time: string }[] = [
   { from: "cliente", text: "Boa noite! Vocês têm horário amanhã pra dermatologista?", time: "22:14" },
@@ -14,7 +15,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <div className="relative flex flex-col justify-center bg-folha px-6 py-12 sm:px-12">
         <ThemeToggle className="absolute right-4 top-4" />
         <div className="mx-auto w-full max-w-sm">
-          <p translate="no" className="mb-10 text-xl font-extrabold tracking-[-0.02em] text-brand-700">{BRAND.name}</p>
+          <Link href="/" className="mb-10 inline-block rounded-md"><Logo className="h-8" /></Link>
           {children}
         </div>
       </div>

@@ -6,6 +6,7 @@ import { Button, Card, CardHeader, ConfirmDialog, Field, Input, PageHeader } fro
 import { atualizarNome } from "@/lib/acoes-conta";
 import { CartaoAssinatura } from "@/components/painel/assinatura";
 import { CartaoAvisos } from "@/components/painel/avisos";
+import { CartaoExcluirConta } from "@/components/painel/excluir-conta";
 import { usePanel } from "@/lib/store";
 import type { Account } from "@/lib/types";
 
@@ -71,6 +72,8 @@ export default function AccountPage() {
             )}
           </div>
         </Card>
+
+        {conta && <CartaoExcluirConta />}
       </div>
 
       {confirm === "reset" && (

@@ -3,11 +3,13 @@
 // O que o painel grava no servidor. Cada ação confere quem está logado e só
 // mexe no negócio dessa pessoa: o id que vem do navegador nunca basta sozinho.
 
+import { createHash, createHmac } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { db } from "@/db";
-import { agendamentos, avisosPush, conversas, mensagens, negocios } from "@/db/schema";
+import { agendamentos, avisosPush, conversas, mensagens, negocios, testesUsados } from "@/db/schema";
 import { dadosDoPainel, meuNegocio, type DadosPainel } from "@/db/painel";
+import { supabaseServer } from "@/lib/supabase/server";
 import { enviarTexto, foraDaJanela } from "@/lib/whatsapp/api";
 import { cabe } from "@/lib/tamanho";
 import { dentroDoLimite } from "@/lib/limite";
@@ -271,6 +273,13 @@ export async function desconectarGoogleAgenda(): Promise<Resultado> {
 // A assistente passa a atender no WhatsApp por 7 dias. Pede um e-mail e um
 // WhatsApp de contato; cada WhatsApp ganha um teste só.
 
+// O número vira um hash com a chave do servidor: sem a chave, não dá para
+// descobrir o número testando todos os celulares possíveis.
+function hashDoWhatsapp(w: string) {
+  const chave = process.env.ATENDDO_CHAVE;
+  return (chave ? createHmac("sha256", chave) : createHash("sha256")).update(w).digest("hex");
+}
+
 export async function comecarTeste(email: string, whatsapp: string): Promise<Resultado> {
   const e = texto(email, 200).trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return { ok: false, erro: "Confira o e-mail." };
@@ -278,7 +287,8 @@ export async function comecarTeste(email: string, whatsapp: string): Promise<Res
   if (!w) return { ok: false, erro: "Confira o WhatsApp: DDD e número, como (11) 91234-5678." };
   return comNegocio(async (negocioId) => {
     const [outro] = await db().select({ id: negocios.id }).from(negocios).where(eq(negocios.contatoWhatsapp, w)).limit(1);
-    if (outro && outro.id !== negocioId) return { ok: false, erro: "Esse WhatsApp já foi usado em outro teste grátis." };
+    const [usado] = await db().select({ h: testesUsados.hash }).from(testesUsados).where(eq(testesUsados.hash, hashDoWhatsapp(w))).limit(1);
+    if ((outro && outro.id !== negocioId) || usado) return { ok: false, erro: "Esse WhatsApp já foi usado em outro teste grátis." };
     const [feito] = await db()
       .update(negocios)
       .set({ contatoEmail: e, contatoWhatsapp: w, testeAte: new Date(Date.now() + DIAS_DE_TESTE * 864e5), atualizadoEm: new Date() })
@@ -425,4 +435,31 @@ export async function testarAviso(): Promise<Resultado> {
     if (!(await dentroDoLimite(`aviso-teste:${negocioId}`, 5, 600))) return { ok: false, erro: "Espere alguns minutos para testar de novo." };
     await avisarDono(negocioId, { titulo: "Avisos ligados", corpo: "É assim que você vai saber quando um cliente precisar de você.", url: "/painel", etiqueta: "teste" });
   });
+}
+
+// ---- Excluir a conta -------------------------------------------------------------
+// Apaga o acesso e tudo do negócio (conversas, agenda, base, avisos): as tabelas
+// apagam em cascata a partir do usuário. Antes, encerra a cobrança no Asaas e
+// tira a permissão do Google. Do WhatsApp do teste grátis fica só o hash.
+
+export async function excluirConta(confirmacao: string): Promise<Resultado> {
+  if (texto(confirmacao, 20).trim().toLowerCase() !== "excluir") return { ok: false, erro: "Digite excluir para confirmar." };
+  try {
+    const atual = await meuNegocio();
+    if (!atual) return { ok: false, erro: SEM_SESSAO };
+    const n = atual.negocio;
+    if (n.asaasAssinaturaId) {
+      if (!asaasConfigurado()) return { ok: false, erro: "Não foi possível encerrar a cobrança agora. Fale com o suporte para excluir a conta." };
+      await cancelarAssinatura(n.asaasAssinaturaId); // se falhar, para aqui: nada de cobrar quem saiu
+    }
+    if (n.googleToken) await desconectarGoogle(n.id, true);
+    if (n.contatoWhatsapp) await db().insert(testesUsados).values({ hash: hashDoWhatsapp(n.contatoWhatsapp) }).onConflictDoNothing();
+    await db().execute(sql`delete from auth.users where id = ${atual.user.id}`);
+    const supabase = await supabaseServer();
+    await supabase.auth.signOut({ scope: "local" }).catch(() => undefined); // limpa os cookies da sessão
+  } catch (e) {
+    console.error("[painel] excluir conta", e);
+    return { ok: false, erro: "Não foi possível excluir a conta agora. Tente de novo em alguns minutos." };
+  }
+  return { ok: true };
 }
