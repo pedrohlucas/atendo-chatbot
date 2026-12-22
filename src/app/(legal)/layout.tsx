@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { BRAND } from "@/lib/brand";
+import { Logo } from "@/components/logo";
 
 // Páginas legais (Termos e Privacidade): texto corrido, fácil de ler e de imprimir.
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
@@ -8,7 +8,7 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
     <div className="min-h-screen bg-papel text-grafite">
       <header className="border-b border-pauta">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
-          <Link href="/" translate="no" className="text-lg font-extrabold tracking-[-0.02em] text-brand-700">{BRAND.name}</Link>
+          <Link href="/" className="rounded-md"><Logo className="h-7" /></Link>
           <ThemeToggle />
         </div>
       </header>

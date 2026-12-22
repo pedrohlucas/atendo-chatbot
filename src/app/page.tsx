@@ -4,6 +4,7 @@ import { ComoFunciona } from "@/components/site/como-funciona";
 import { QuickSetupForm } from "@/components/site/quick-setup-form";
 import { SegmentExamples } from "@/components/site/segment-examples";
 import { BRAND, PLANO, linkWhatsappVendas } from "@/lib/brand";
+import { Logo } from "@/components/logo";
 
 // Landing page. Mesma identidade do painel ("mesa da recepção"): quem compra
 // reconhece o produto ao entrar nele.
@@ -44,8 +45,8 @@ export default function LandingPage() {
 
       <header className="sticky top-0 z-40 border-b border-pauta bg-papel/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5 sm:px-8">
-          <Link href="/" translate="no" className="text-xl font-extrabold tracking-[-0.02em] text-brand-700">
-            {BRAND.name}
+          <Link href="/" className="rounded-md">
+            <Logo className="h-8" />
           </Link>
           <nav aria-label="Seções" className="hidden flex-1 gap-6 text-[0.9375rem] md:flex">
             <a href="#como-funciona" className="hover:text-brand-700">Como funciona</a>
@@ -183,8 +184,9 @@ export default function LandingPage() {
 
       <footer className="border-t border-pauta">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 text-sm text-grafite-2 sm:px-8">
-          <p>
-            <span translate="no" className="font-extrabold text-brand-700">{BRAND.name}</span>, atendimento automático para pequenos negócios.
+          <p className="flex items-center gap-3">
+            <Logo className="h-6" />
+            <span>{BRAND.tagline}.</span>
           </p>
           <nav aria-label="Rodapé" className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <Link href="/termos" className="hover:text-brand-700 hover:underline">Termos de Uso</Link>

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Next } from "next/font/google";
 import { BRAND } from "@/lib/brand";
+import { siteUrl } from "@/lib/site";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -12,9 +13,15 @@ const atkinson = Atkinson_Hyperlegible_Next({
   weight: ["400", "500", "700", "800"],
 });
 
+// O ícone da aba, o do iPhone e a imagem de compartilhamento vêm dos arquivos
+// icon.svg, apple-icon.png e opengraph-image.png desta pasta.
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: `${BRAND.name} — ${BRAND.tagline}`,
   description: BRAND.description,
+  applicationName: BRAND.name,
+  openGraph: { type: "website", locale: "pt_BR", siteName: BRAND.name, title: `${BRAND.name} — ${BRAND.tagline}`, description: BRAND.description },
+  twitter: { card: "summary_large_image" },
 };
 
 // Cor da barra do navegador no celular acompanha o fundo de cada tema.
