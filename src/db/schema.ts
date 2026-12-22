@@ -144,3 +144,11 @@ export const avisosPush = pgTable(
   },
   (t) => [index("avisos_push_negocio_idx").on(t.negocioId)],
 ).enableRLS();
+
+// WhatsApps que já usaram o teste grátis, de contas que foram excluídas. Só o
+// hash (HMAC) do número: serve para impedir um teste novo a cada conta nova,
+// sem guardar o número de quem saiu.
+export const testesUsados = pgTable("testes_usados", {
+  hash: text("hash").primaryKey(),
+  criadoEm: criadoEm(),
+}).enableRLS();

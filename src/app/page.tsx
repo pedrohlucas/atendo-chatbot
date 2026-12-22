@@ -23,7 +23,7 @@ const FAQ = [
   },
   {
     q: "E os dados dos meus clientes?",
-    a: "As conversas ficam acessíveis só para a sua equipe, e você decide por quanto tempo elas ficam guardadas, de acordo com a LGPD.",
+    a: "As conversas ficam acessíveis só para a sua equipe e não são vendidas nem usadas para anúncios. Se você excluir a conta, tudo é apagado. Os detalhes estão na Política de Privacidade.",
   },
   {
     q: "Tem fidelidade?",
@@ -186,7 +186,11 @@ export default function LandingPage() {
           <p>
             <span translate="no" className="font-extrabold text-brand-700">{BRAND.name}</span>, atendimento automático para pequenos negócios.
           </p>
-          <Link href="/login" className="font-bold text-brand-700 hover:underline">Entrar no painel</Link>
+          <nav aria-label="Rodapé" className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <Link href="/termos" className="hover:text-brand-700 hover:underline">Termos de Uso</Link>
+            <Link href="/privacidade" className="hover:text-brand-700 hover:underline">Privacidade</Link>
+            <Link href="/login" className="font-bold text-brand-700 hover:underline">Entrar no painel</Link>
+          </nav>
         </div>
       </footer>
     </div>
