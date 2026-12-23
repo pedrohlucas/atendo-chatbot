@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "db:gerar": "drizzle-kit generate",
-    "db:migrar": "node --env-file=.env.local ./node_modules/drizzle-kit/bin.cjs migrate"
+    "db:migrar": "node --env-file=.env.local ./node_modules/drizzle-kit/bin.cjs migrate",
+    "test": "vitest run",
+    "test:ver": "vitest"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
@@ -29,7 +31,7 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
@@ -37,6 +39,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }

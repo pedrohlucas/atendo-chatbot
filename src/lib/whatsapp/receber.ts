@@ -15,6 +15,7 @@ import { avisarDono } from "@/lib/avisos";
 import { emptyKnowledgeBase } from "@/lib/knowledge-schema";
 import { PERSONA_PADRAO } from "@/lib/persona-padrao";
 import { MAX_AUDIO_BYTES, transcrever, transcricaoConfigurada } from "@/lib/transcricao";
+import { formatarTelefone } from "@/lib/telefone";
 import { baixarMidia, enviarTexto, marcarComoLida } from "./api";
 
 // Formato do aviso da Meta (só o que usamos).
@@ -66,12 +67,6 @@ export function mensagensDoAviso(aviso: AvisoDoWhatsapp): MensagemParaProcessar[
   return lista;
 }
 
-// "5511988887777" -> "+55 11 98888-7777"
-export function formatarTelefone(waId: string) {
-  const d = waId.replace(/\D/g, "");
-  const m = d.match(/^55(\d{2})(\d{4,5})(\d{4})$/);
-  return m ? `+55 ${m[1]} ${m[2]}-${m[3]}` : `+${d}`;
-}
 
 // Áudios aparecem no painel com este começo, para a equipe saber que foi falado.
 export const MARCA_AUDIO = "🎤 ";
