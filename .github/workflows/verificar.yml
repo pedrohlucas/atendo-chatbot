@@ -1,0 +1,25 @@
+# Roda em cada PR e em cada push na main: se algo quebrar, o GitHub mostra um X
+# vermelho no PR em vez do ✓ verde.
+name: Verificar
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Testes
+        run: npm test
+      - name: Tipos (TypeScript)
+        run: npx next typegen && npx tsc --noEmit
+      - name: Lint
+        run: npm run lint

@@ -14,16 +14,10 @@ import { agendamentos, conversas, mensagens, negocios } from "@/db/schema";
 import { atendendo, situacaoDaAssinatura } from "@/lib/assinatura";
 import { FUSO, dataLocal, horaLocal, instante } from "@/lib/assistente/agenda";
 import { enviarModelo, enviarTexto } from "@/lib/whatsapp/api";
-import { formatarTelefone } from "@/lib/whatsapp/receber";
+import { formatarTelefone, paraWhatsapp } from "@/lib/telefone";
 
 const JANELA_MS = 23 * 3600 * 1000; // uma hora de folga antes das 24 da Meta
 
-// "+55 11 98888-7777" -> "5511988887777". Números brasileiros sem o 55 ganham o 55.
-export function paraWhatsapp(telefone: string) {
-  const d = telefone.replace(/\D/g, "");
-  if (d.length === 10 || d.length === 11) return "55" + d;
-  return d.length >= 12 && d.length <= 15 ? d : null;
-}
 
 const diaDaSemana = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: FUSO, weekday: "long" });
 const diaMes = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: FUSO, day: "2-digit", month: "2-digit" });
