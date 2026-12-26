@@ -119,7 +119,7 @@ export default function AgendaPage() {
                   className="border-b border-l border-slate-200 py-2 text-center hover:bg-brand-50/40"
                 >
                   <span className="block text-xs text-grafite-2">{WEEKDAYS_SHORT[d.getDay()]}</span>
-                  <span className={cn("mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold", today ? "bg-brand-600 text-white" : "text-grafite")}>{d.getDate()}</span>
+                  <span className={cn("mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold", today ? "bg-brand-600 text-sobre-tinta" : "text-grafite")}>{d.getDate()}</span>
                 </button>
               );
             })}

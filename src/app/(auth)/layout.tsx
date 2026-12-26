@@ -29,7 +29,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             <div key={i} className={m.from === "cliente" ? "flex justify-end" : "flex justify-start"}>
               <p className={`max-w-[85%] rounded-lg px-3 py-2 text-[0.9375rem] text-grafite shadow-sm ${m.from === "cliente" ? "bg-chat-saida" : "bg-chat-entrada"}`}>
                 {m.text}
-                <span className="ml-2 align-bottom text-[0.6875rem] text-grafite-2">{m.time}</span>
+                <span className="ml-2 align-bottom text-[0.6875rem] text-chat-hora">{m.time}</span>
               </p>
             </div>
           ))}

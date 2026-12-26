@@ -102,7 +102,7 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen">
       <a
         href="#conteudo"
-        className="sr-only z-50 rounded-md bg-brand-600 px-4 py-2 font-bold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+        className="sr-only z-50 rounded-md bg-brand-600 px-4 py-2 font-bold text-sobre-tinta focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
       >
         Pular para o conteúdo
       </a>

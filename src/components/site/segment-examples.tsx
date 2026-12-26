@@ -51,7 +51,7 @@ export function SegmentExamples() {
             onClick={() => setActive(s.id as Exclude<SegmentId, "outro">)}
             className={cn(
               "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[0.9375rem] transition-colors",
-              active === s.id ? "border-brand-600 bg-brand-600 font-bold text-white" : "border-pauta bg-folha text-grafite hover:border-brand-200",
+              active === s.id ? "border-brand-600 bg-brand-600 font-bold text-sobre-tinta" : "border-pauta bg-folha text-grafite hover:border-brand-200",
             )}
           >
             <span aria-hidden>{s.emoji}</span>

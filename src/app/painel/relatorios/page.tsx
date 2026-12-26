@@ -96,7 +96,7 @@ export default function ReportsPage() {
                 key={p.days}
                 onClick={() => setParam("periodo", p.days === 30 ? null : String(p.days))}
                 aria-pressed={days === p.days}
-                className={cn("rounded-md px-3 py-1.5 text-sm font-medium transition-colors", days === p.days ? "bg-brand-600 text-white" : "text-slate-600 hover:bg-slate-50")}
+                className={cn("rounded-md px-3 py-1.5 text-sm font-medium transition-colors", days === p.days ? "bg-brand-600 text-sobre-tinta" : "text-slate-600 hover:bg-slate-50")}
               >
                 {p.label}
               </button>

@@ -31,7 +31,7 @@ export const DEMO_KNOWLEDGE: KnowledgeBase = {
 export const DEMO_PERSONA: BotPersona = {
   name: "Lia",
   avatar: "👩‍⚕️",
-  color: "#059669",
+  color: "#047857",
   tone: "amigavel",
   greeting: "Oi! Eu sou a Lia, assistente virtual da Clínica Bem Viver. Como posso te ajudar hoje?",
   useEmojis: true,

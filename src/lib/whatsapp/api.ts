@@ -59,6 +59,24 @@ export function enviarModelo(numeroId: string, para: string, nome: string, param
   });
 }
 
+// Confere na Meta que o número existe e que este app tem acesso a ele.
+// Devolve o telefone como a Meta mostra (ex.: "+55 11 91234-5678") ou null.
+export async function dadosDoNumero(numeroId: string): Promise<{ telefone: string; nome: string } | null> {
+  const token = process.env.WHATSAPP_TOKEN;
+  if (!token) return null;
+  try {
+    const r = await fetch(`${GRAPH}/${encodeURIComponent(numeroId)}?fields=display_phone_number,verified_name`, {
+      headers: { authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { display_phone_number?: string; verified_name?: string };
+    return j.display_phone_number ? { telefone: j.display_phone_number, nome: j.verified_name ?? "" } : null;
+  } catch {
+    return null;
+  }
+}
+
 // Marca a mensagem do cliente como lida (os tiques azuis).
 export async function marcarComoLida(numeroId: string, mensagemId: string) {
   await chamar(numeroId, { status: "read", message_id: mensagemId }).catch(() => undefined);

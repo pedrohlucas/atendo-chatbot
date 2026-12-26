@@ -32,6 +32,14 @@
   --color-chat-fundo: #efeae2;
   --color-chat-entrada: #ffffff;
   --color-chat-saida: #d9fdd3;
+  --color-chat-hora: #5a6866;
+
+  /* Texto sobre a tinta (botões verdes): branco no claro, escuro no escuro. */
+  --color-sobre-tinta: #ffffff;
+
+  /* Cinzas de texto com contraste mínimo de 4,5 (WCAG AA) sobre o papel. */
+  --color-slate-400: #5d6b7e;
+  --color-slate-500: #56657a;
 }
 
 /*
@@ -61,7 +69,7 @@
   --color-slate-100: #1b2726;
   --color-slate-200: #24332f;
   --color-slate-300: #354642;
-  --color-slate-400: #677975;
+  --color-slate-400: #8fa19d;
   --color-slate-500: #98aaa6;
   --color-slate-600: #b2c2be;
   --color-slate-700: #cbd8d5;
@@ -79,6 +87,8 @@
   --color-chat-fundo: #0b141a;
   --color-chat-entrada: #1f2c34;
   --color-chat-saida: #005c4b;
+  --color-chat-hora: #c8dcd8;
+  --color-sobre-tinta: #0d1514;
 }
 
 html {

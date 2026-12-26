@@ -38,7 +38,7 @@ export default function LandingPage() {
     <div className="bg-papel text-grafite">
       <a
         href="#conteudo"
-        className="sr-only z-50 rounded-md bg-brand-600 px-4 py-2 font-bold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+        className="sr-only z-50 rounded-md bg-brand-600 px-4 py-2 font-bold text-sobre-tinta focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
       >
         Pular para o conteúdo
       </a>
@@ -75,7 +75,7 @@ export default function LandingPage() {
               você quando precisa de uma pessoa. Para clínicas, consultórios e escritórios.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <a href="#montar" className="inline-flex h-12 items-center rounded-md bg-brand-600 px-6 font-bold text-white transition-colors hover:bg-brand-500">
+              <a href="#montar" className="inline-flex h-12 items-center rounded-md bg-brand-600 px-6 font-bold text-sobre-tinta transition-colors hover:bg-brand-500">
                 Montar minha assistente
               </a>
               <Link href="/login" className="inline-flex h-12 items-center rounded-md border border-pauta bg-folha px-6 font-bold text-brand-700 transition-colors hover:border-brand-200">
@@ -142,7 +142,7 @@ export default function LandingPage() {
                   href={whatsapp}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-7 inline-flex h-11 w-full items-center justify-center rounded-md bg-brand-600 font-bold text-white transition-colors hover:bg-brand-500"
+                  className="mt-7 inline-flex h-11 w-full items-center justify-center rounded-md bg-brand-600 font-bold text-sobre-tinta transition-colors hover:bg-brand-500"
                 >
                   Consultar o valor no WhatsApp
                 </a>
@@ -153,7 +153,7 @@ export default function LandingPage() {
             ) : (
               <Link
                 href="/cadastro"
-                className="mt-7 inline-flex h-11 w-full items-center justify-center rounded-md bg-brand-600 font-bold text-white transition-colors hover:bg-brand-500"
+                className="mt-7 inline-flex h-11 w-full items-center justify-center rounded-md bg-brand-600 font-bold text-sobre-tinta transition-colors hover:bg-brand-500"
               >
                 Criar minha conta
               </Link>
