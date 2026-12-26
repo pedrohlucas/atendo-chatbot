@@ -17,13 +17,30 @@ function chaveEmBytes(b64: string) {
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }
 
-const suporta = () => typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-const iphoneForaDoApp = () =>
+export const suporta = () => typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+export const iphoneForaDoApp = () =>
   /iPhone|iPad|iPod/.test(navigator.userAgent) && !(window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone);
 
-async function inscricaoAtual() {
+export async function inscricaoAtual() {
   const reg = await navigator.serviceWorker.getRegistration("/");
   return reg ? reg.pushManager.getSubscription() : null;
+}
+
+// Este aparelho já recebe avisos? null enquanto confere; "sem-suporte" quando o
+// navegador não tem como receber.
+export function useAvisosNoAparelho() {
+  const [estado, setEstado] = useState<"ligado" | "desligado" | "sem-suporte" | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      const e = !CHAVE || (!suporta() && !iphoneForaDoApp()) ? "sem-suporte" : suporta() && (await inscricaoAtual().catch(() => null)) ? "ligado" : "desligado";
+      if (vivo) setEstado(e);
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  return estado;
 }
 
 export function CartaoAvisos() {

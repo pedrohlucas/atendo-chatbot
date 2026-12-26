@@ -226,7 +226,7 @@ export function ComoFunciona() {
         ref={root}
         id="como-funciona"
         aria-labelledby="como-funciona-titulo"
-        className="relative h-[600vh] scroll-mt-16 border-t border-pauta bg-folha [--pw:min(clamp(220px,22vw,300px),32vh)] motion-reduce:h-auto max-[759px]:h-[500vh] max-[759px]:[--pw:min(52vw,240px,32vh)]"
+        className="relative h-[360vh] scroll-mt-16 border-t border-pauta bg-folha [--pw:min(clamp(220px,22vw,300px),32vh)] motion-reduce:h-auto max-[759px]:h-[320vh] max-[759px]:[--pw:min(52vw,240px,32vh)]"
       >
         <div className="cf-pin sticky top-16 h-[calc(100svh-4rem)] overflow-hidden motion-reduce:relative motion-reduce:top-0 motion-reduce:h-[max(640px,calc(100svh-4rem))]">
           {/* Abertura, à esquerda */}

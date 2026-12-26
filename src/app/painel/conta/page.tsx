@@ -18,6 +18,8 @@ export default function AccountPage() {
   const updateAccount = usePanel((s) => s.updateAccount);
   const resetDemoData = usePanel((s) => s.resetDemoData);
   const conta = usePanel((s) => s.mode) === "conta";
+  // Depois que o WhatsApp atende de verdade, exemplos misturados com clientes reais só confundem.
+  const atendendoDeVerdade = usePanel((s) => s.integrations.whatsapp.connected) && conta;
   const [name, setName] = useState(account.name);
   const [nameError, setNameError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -56,22 +58,24 @@ export default function AccountPage() {
 
         {conta && <CartaoAvisos />}
 
-        <Card>
-          <CardHeader
-            title="Dados de exemplo"
-            description={conta ? "Para ver o painel funcionando antes de conectar o WhatsApp." : "A clínica de exemplo fica salva só neste navegador."}
-          />
-          <div className="flex flex-wrap gap-3 p-5">
-            <Button variant="secondary" onClick={() => setConfirm("reset")}>
-              {conta ? "Adicionar conversas e agenda de exemplo" : "Gerar conversas e agenda de exemplo"}
-            </Button>
-            {!conta && (
-              <Button variant="danger" onClick={() => setConfirm("wipe")}>
-                Apagar dados locais
+        {!atendendoDeVerdade && (
+          <Card>
+            <CardHeader
+              title="Dados de exemplo"
+              description={conta ? "Para ver o painel funcionando antes de conectar o WhatsApp." : "A clínica de exemplo fica salva só neste navegador."}
+            />
+            <div className="flex flex-wrap gap-3 p-5">
+              <Button variant="secondary" onClick={() => setConfirm("reset")}>
+                {conta ? "Adicionar conversas e agenda de exemplo" : "Gerar conversas e agenda de exemplo"}
               </Button>
-            )}
-          </div>
-        </Card>
+              {!conta && (
+                <Button variant="danger" onClick={() => setConfirm("wipe")}>
+                  Apagar dados locais
+                </Button>
+              )}
+            </div>
+          </Card>
+        )}
 
         {conta && <CartaoExcluirConta />}
       </div>
