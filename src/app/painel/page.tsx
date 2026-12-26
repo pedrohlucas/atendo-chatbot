@@ -7,6 +7,7 @@ import { knowledgeCompleteness } from "@/lib/knowledge-schema";
 import { lastAt } from "@/lib/mock-data";
 import { appointmentsOn, avgFirstResponseSec, botResolutionRate, conversationsBetween, daysAgo, needsAttention } from "@/lib/stats";
 import { usePanel } from "@/lib/store";
+import { useAvisosNoAparelho } from "@/components/painel/avisos";
 import { cn, formatRelative, formatTime } from "@/lib/utils";
 
 function greeting(h: number) {
@@ -23,7 +24,8 @@ function firstName(full: string) {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export default function OverviewPage() {
-  const { account, knowledge, persona, conversations, appointments, integrations } = usePanel();
+  const { account, knowledge, persona, conversations, appointments, integrations, assinatura, mode } = usePanel();
+  const avisos = useAvisosNoAparelho();
   const now = new Date();
   const bot = persona.name || "sua assistente";
 
@@ -40,12 +42,21 @@ export default function OverviewPage() {
   const waiting = needsAttention(conversations);
 
   const kbPct = knowledgeCompleteness(knowledge);
-  const steps = [
+  // Primeiros passos. Os quatro primeiros fazem a assistente atender; os dois
+  // últimos ajudam no dia a dia. Cada um se marca sozinho quando é feito.
+  const conta = mode === "conta";
+  const steps: { done: boolean; label: string; detail?: string; href: string }[] = [
     { done: kbPct >= 70, label: "Contar sobre o seu negócio", detail: `${kbPct}% preenchido`, href: "/painel/conhecimento" },
     { done: !!persona.updatedAt, label: `Escolher o jeito de falar da ${bot}`, href: "/painel/bot" },
+    { done: assinatura.situacao === "teste" || assinatura.situacao === "ativa", label: assinatura.situacao === "vencida" ? "Assinar para a assistente voltar a atender" : "Começar os 7 dias grátis", href: "/painel/conta" },
     { done: integrations.whatsapp.connected, label: "Conectar o WhatsApp", href: "/painel/conexoes" },
+    ...(conta && avisos !== "sem-suporte" && avisos !== null
+      ? [{ done: avisos === "ligado", label: "Receber avisos neste aparelho", detail: "recomendado", href: "/painel/conta" }]
+      : []),
+    { done: integrations.googleCalendar.connected, label: "Conectar o Google Agenda", detail: "opcional", href: "/painel/conexoes" },
   ];
   const live = integrations.whatsapp.connected;
+  const faltamParaAtender = steps.slice(0, 4).filter((s) => !s.done).length;
 
   return (
     <div className="space-y-12">
@@ -72,14 +83,14 @@ export default function OverviewPage() {
           </p>
         ) : (
           <p className="mt-4 max-w-[34ch] text-pretty text-[1.75rem] leading-snug sm:text-[2.125rem]">
-            A {bot} ainda não está atendendo. Faltam {steps.filter((s) => !s.done).length} passos para ela começar.
+            A {bot} ainda não está atendendo. {faltamParaAtender === 1 ? "Falta 1 passo" : `Faltam ${faltamParaAtender} passos`} para ela começar.
           </p>
         )}
 
         {steps.some((s) => !s.done) && (
           <ol className="mt-6 max-w-xl divide-y divide-pauta border-y border-pauta">
             {steps.map((s, i) => (
-              <li key={s.href}>
+              <li key={s.label}>
                 <Link href={s.href} className="group flex items-center gap-4 py-3">
                   <span
                     className={cn(

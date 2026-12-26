@@ -3,6 +3,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { ComoFunciona } from "@/components/site/como-funciona";
 import { QuickSetupForm } from "@/components/site/quick-setup-form";
 import { SegmentExamples } from "@/components/site/segment-examples";
+import { AlemDeResponder } from "@/components/site/alem-de-responder";
 import { BRAND, PLANO, linkWhatsappVendas } from "@/lib/brand";
 import { Logo } from "@/components/logo";
 
@@ -21,6 +22,14 @@ const FAQ = [
   {
     q: "Ela pode dar diagnóstico ou orientação jurídica?",
     a: "Não. Você define o que ela nunca deve falar. Para clínicas e escritórios, orientação médica e jurídica já vêm bloqueadas.",
+  },
+  {
+    q: "E se o cliente mandar áudio?",
+    a: "Ela ouve, entende e responde por escrito. No painel, a conversa mostra o que a pessoa falou, para você ler sem precisar ouvir.",
+  },
+  {
+    q: "Ela lembra o cliente do horário?",
+    a: "Sim. Na manhã da véspera, quem tem horário recebe um lembrete pelo WhatsApp do seu negócio. A pessoa pode responder ali mesmo para remarcar ou cancelar.",
   },
   {
     q: "E os dados dos meus clientes?",
@@ -103,6 +112,9 @@ export default function LandingPage() {
           <p className="mb-8 mt-4 max-w-[52ch] text-grafite-2">Escolha um segmento e veja uma conversa típica.</p>
           <SegmentExamples />
         </section>
+
+        {/* Áudio, lembrete e aviso */}
+        <AlemDeResponder />
 
         {/* Mini-formulário */}
         <section id="montar" aria-labelledby="montar-titulo" className="scroll-mt-20 border-y border-pauta bg-folha">

@@ -13,7 +13,10 @@ export const PLANO = {
   itens: [
     "1 número de WhatsApp",
     "Assistente atendendo 24 horas",
+    "Entende áudio do cliente",
     "Marca, remarca e cancela na agenda",
+    "Lembrete automático na véspera",
+    "Aviso no seu celular quando precisa de você",
     "Integração com Google Agenda",
     "Relatórios de atendimento",
   ],
