@@ -28,6 +28,7 @@ export interface AvisoDoWhatsapp {
         metadata?: { phone_number_id?: string };
         contacts?: { wa_id?: string; profile?: { name?: string } }[];
         messages?: MensagemRecebida[];
+        statuses?: StatusDeEntrega[];
       };
     }[];
   }[];
@@ -42,6 +43,27 @@ interface MensagemRecebida {
   button?: { text?: string };
   interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } };
   audio?: { id?: string; mime_type?: string };
+}
+
+// A Meta avisa o que aconteceu com cada mensagem enviada: entregue, lida ou
+// falhou (com o motivo). "Aceita" pela API não quer dizer "entregue".
+interface StatusDeEntrega {
+  id?: string;
+  status?: string;
+  recipient_id?: string;
+  errors?: { code?: number; title?: string; message?: string; error_data?: { details?: string } }[];
+}
+
+// Mensagens que a Meta não conseguiu entregar, com o motivo (vai para o log).
+export function falhasDoAviso(aviso: AvisoDoWhatsapp) {
+  const falhas: { mensagem: string; codigo?: number; motivo: string }[] = [];
+  for (const e of aviso.entry ?? [])
+    for (const c of e.changes ?? [])
+      for (const s of c.value?.statuses ?? [])
+        if (s.status === "failed")
+          for (const er of s.errors?.length ? s.errors : [{}])
+            falhas.push({ mensagem: s.id ?? "", codigo: er.code, motivo: [er.title, er.message, er.error_data?.details].filter(Boolean).join(" | ") });
+  return falhas;
 }
 
 export interface MensagemParaProcessar {
@@ -212,6 +234,9 @@ export async function processarMensagem({ numeroId, nome, msg }: MensagemParaPro
     console.error("[whatsapp] envio falhou:", envio.erro);
     return;
   }
-  await db().insert(mensagens).values({ conversaId: conversa.id, autor: "bot", texto: resposta.texto, externoId: envio.id }).onConflictDoNothing();
+  // Horário do servidor, e sempre depois da mensagem do cliente: o relógio da
+  // Meta e o do banco podem diferir alguns segundos e inverter a ordem na tela.
+  const respondidaEm = new Date(Math.max(Date.now(), enviadaEm.getTime() + 1000));
+  await db().insert(mensagens).values({ conversaId: conversa.id, autor: "bot", texto: resposta.texto, externoId: envio.id, enviadaEm: respondidaEm }).onConflictDoNothing();
   await db().update(conversas).set({ atualizadoEm: new Date() }).where(eq(conversas.id, conversa.id));
 }

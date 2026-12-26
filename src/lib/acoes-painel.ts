@@ -133,7 +133,7 @@ export async function enviarMensagemDaEquipe(conversaId: string, msg: { id: stri
       }
       externoId = envio.id;
     }
-    await db().insert(mensagens).values({ id: msg.id, conversaId, autor: "atendente", texto: corpo, externoId });
+    await db().insert(mensagens).values({ id: msg.id, conversaId, autor: "atendente", texto: corpo, externoId, enviadaEm: new Date() });
     await db().update(conversas).set({ status: "humano", atualizadoEm: new Date() }).where(eq(conversas.id, conversaId));
   });
 }

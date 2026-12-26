@@ -117,7 +117,7 @@ export async function enviarLembretes(agora = new Date()): Promise<Resumo> {
           .values({ negocioId: n.id, contatoNome: a.clienteNome, telefone: formatarTelefone(para), waId: para, status: "bot" })
           .returning({ id: conversas.id })
       )[0].id;
-    await db().insert(mensagens).values({ conversaId, autor: "bot", texto, externoId: envio.id }).onConflictDoNothing();
+    await db().insert(mensagens).values({ conversaId, autor: "bot", texto, externoId: envio.id, enviadaEm: new Date() }).onConflictDoNothing();
     await db().update(conversas).set({ atualizadoEm: sql`now()` }).where(eq(conversas.id, conversaId));
   }
   return resumo;

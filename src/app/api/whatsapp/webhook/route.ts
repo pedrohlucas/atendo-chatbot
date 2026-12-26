@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { after, type NextRequest } from "next/server";
 import { assinaturaValida } from "@/lib/whatsapp/api";
-import { mensagensDoAviso, processarMensagem, type AvisoDoWhatsapp } from "@/lib/whatsapp/receber";
+import { falhasDoAviso, mensagensDoAviso, processarMensagem, type AvisoDoWhatsapp } from "@/lib/whatsapp/receber";
 
 // Endereço que a Meta chama quando chega mensagem no WhatsApp de um negócio.
 // Cadastre no painel da Meta: https://SEU-SITE/api/whatsapp/webhook
@@ -32,6 +32,9 @@ export async function POST(request: NextRequest) {
   } catch {
     return new Response("JSON inválido.", { status: 400 });
   }
+  // Mensagem que a Meta aceitou mas não conseguiu entregar: o motivo fica no log.
+  for (const f of falhasDoAviso(aviso)) console.error("[whatsapp] entrega falhou", f.codigo, f.motivo, f.mensagem);
+
   // Responde 200 na hora (senão a Meta reenvia) e processa em seguida.
   const lista = mensagensDoAviso(aviso);
   if (lista.length) {
