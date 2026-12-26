@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { after, type NextRequest } from "next/server";
 import { assinaturaValida } from "@/lib/whatsapp/api";
 import { mensagensDoAviso, processarMensagem, type AvisoDoWhatsapp } from "@/lib/whatsapp/receber";
@@ -12,7 +13,9 @@ export const maxDuration = 60;
 export function GET(request: NextRequest) {
   const p = request.nextUrl.searchParams;
   const senha = process.env.WHATSAPP_VERIFY_TOKEN;
-  if (senha && p.get("hub.mode") === "subscribe" && p.get("hub.verify_token") === senha) {
+  const recebida = Buffer.from(p.get("hub.verify_token") ?? "");
+  const certa = Buffer.from(senha ?? "");
+  if (senha && p.get("hub.mode") === "subscribe" && recebida.length === certa.length && timingSafeEqual(recebida, certa)) {
     return new Response(p.get("hub.challenge") ?? "", { status: 200 });
   }
   return new Response("Senha de verificação errada.", { status: 403 });

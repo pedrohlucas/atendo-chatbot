@@ -10,12 +10,13 @@ import { db } from "@/db";
 import { agendamentos, avisosPush, conversas, mensagens, negocios, testesUsados } from "@/db/schema";
 import { dadosDoPainel, meuNegocio, type DadosPainel } from "@/db/painel";
 import { supabaseServer } from "@/lib/supabase/server";
-import { enviarTexto, foraDaJanela } from "@/lib/whatsapp/api";
+import { dadosDoNumero, enviarTexto, foraDaJanela, whatsappConfigurado } from "@/lib/whatsapp/api";
+import { souAdmin } from "@/db/admin";
 import { cabe } from "@/lib/tamanho";
 import { dentroDoLimite } from "@/lib/limite";
 import { avisarDono, avisosConfigurados } from "@/lib/avisos";
 import { DIAS_DE_TESTE, cpfCnpjValido, situacaoDaAssinatura, whatsappValido } from "@/lib/assinatura";
-import { BRAND, PLANO } from "@/lib/brand";
+import { BRAND, CONTATO_EMAIL, PLANO } from "@/lib/brand";
 import {
   FOLGA_DIAS,
   asaasConfigurado,
@@ -233,10 +234,22 @@ export async function criarExemplos(): Promise<Resultado> {
 
 // Liga o número do WhatsApp (pelo ID que aparece no painel da Meta, em
 // WhatsApp > Configuração da API) a este negócio.
+//
+// Segurança: todos os números ficam no mesmo app da Meta e usam o mesmo token.
+// Se qualquer conta pudesse digitar qualquer ID, poderia pegar as mensagens do
+// número de outro negócio. Por isso, até existir o cadastro da Meta para
+// clientes (Embedded Signup, que prova quem é o dono), só um administrador liga
+// números, e o ID precisa existir de verdade na Meta.
 export async function conectarWhatsapp(numeroId: string, numero: string): Promise<Resultado> {
-  const id = numeroId.trim();
+  const id = texto(numeroId, 40).trim();
   if (!/^\d{6,20}$/.test(id)) return { ok: false, erro: "O ID do número tem só dígitos. Copie do painel da Meta, em WhatsApp > Configuração da API." };
-  const exibicao = texto(numero, 40).trim();
+  if (!(await souAdmin())) {
+    return { ok: false, erro: `Por enquanto, a nossa equipe liga o número com você. Escreva para ${CONTATO_EMAIL} que a gente faz junto.` };
+  }
+  if (!whatsappConfigurado()) return { ok: false, erro: "O WhatsApp ainda não está configurado no servidor (faltam WHATSAPP_TOKEN e WHATSAPP_APP_SECRET)." };
+  const dados = await dadosDoNumero(id);
+  if (!dados) return { ok: false, erro: "A Meta não encontrou esse ID de número neste app. Confira o ID em WhatsApp > Configuração da API." };
+  const exibicao = dados.telefone || texto(numero, 40).trim();
   return comNegocio(async (negocioId) => {
     const [outro] = await db().select({ id: negocios.id }).from(negocios).where(eq(negocios.whatsappNumeroId, id)).limit(1);
     if (outro && outro.id !== negocioId) return { ok: false, erro: "Esse número já está ligado a outra conta." };

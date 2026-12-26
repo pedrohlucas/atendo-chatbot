@@ -95,7 +95,7 @@ function Inbox() {
                     aria-pressed={filter === f.id}
                     className={cn(
                       "whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition-colors",
-                      filter === f.id ? "bg-brand-600 text-white" : "bg-papel text-grafite hover:bg-brand-50",
+                      filter === f.id ? "bg-brand-600 text-sobre-tinta" : "bg-papel text-grafite hover:bg-brand-50",
                     )}
                   >
                     {f.label}
@@ -124,7 +124,7 @@ function Inbox() {
                     </div>
                     <div className="mt-0.5 flex items-center gap-2">
                       <p className="flex-1 truncate text-sm text-slate-500">{c.messages[c.messages.length - 1]?.text}</p>
-                      {c.unread > 0 && <span className="rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-white">{c.unread}</span>}
+                      {c.unread > 0 && <span className="rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-sobre-tinta">{c.unread}</span>}
                     </div>
                     {c.status === "humano" && <p className="mt-1 text-xs font-bold"><span className="marca-texto">Espera você</span></p>}
                   </div>
@@ -214,7 +214,7 @@ function Thread({ conversation: c, onBack }: { conversation: Conversation; onBac
                     </p>
                   )}
                   <p className="whitespace-pre-line text-slate-900">{m.text}</p>
-                  <p className="mt-0.5 text-right text-[10px] text-slate-400">{formatTime(m.at)}</p>
+                  <p className="mt-0.5 text-right text-[10px] text-chat-hora">{formatTime(m.at)}</p>
                 </div>
               </div>
             </div>

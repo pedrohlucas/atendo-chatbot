@@ -36,7 +36,7 @@ const STEPS = [
 ];
 
 const btnPrimary =
-  "inline-flex h-12 items-center rounded-md bg-brand-600 px-6 font-bold text-white transition-colors hover:bg-brand-500";
+  "inline-flex h-12 items-center rounded-md bg-brand-600 px-6 font-bold text-sobre-tinta transition-colors hover:bg-brand-500";
 const btnSecondary =
   "inline-flex h-12 items-center rounded-md border border-pauta bg-folha px-6 font-bold text-brand-700 transition-colors hover:border-brand-200";
 
@@ -348,7 +348,7 @@ export function ComoFunciona() {
         <ol className="mx-auto grid max-w-6xl gap-5 px-5 sm:px-8 md:grid-cols-3">
           {STEPS.map((s, i) => (
             <li key={s.title} className="rounded-[10px] bg-folha p-7">
-              <span className="grid size-10 place-items-center rounded-md bg-brand-600 text-lg font-extrabold text-white">{i + 1}</span>
+              <span className="grid size-10 place-items-center rounded-md bg-brand-600 text-lg font-extrabold text-sobre-tinta">{i + 1}</span>
               <h3 className="mt-5 text-xl font-extrabold leading-tight">{s.title}</h3>
               <p className="mt-2 text-grafite-2">{s.text}</p>
             </li>

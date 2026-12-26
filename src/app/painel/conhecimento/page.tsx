@@ -174,7 +174,7 @@ export default function KnowledgePage() {
         <Card>
           <CardHeader title="Regras e políticas" description="Formas de pagamento, convênios, cancelamento, atrasos, documentos necessários..." />
           <div className="p-5">
-            <Textarea rows={4} value={kb.policies} onChange={(e) => patch({ policies: e.target.value })} />
+            <Textarea rows={4} aria-label="Regras e políticas" name="policies" value={kb.policies} onChange={(e) => patch({ policies: e.target.value })} />
           </div>
         </Card>
       </div>

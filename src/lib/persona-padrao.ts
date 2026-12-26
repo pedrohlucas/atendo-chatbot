@@ -5,7 +5,7 @@ import type { BotPersona } from "./types";
 export const PERSONA_PADRAO: BotPersona = {
   name: "Assistente",
   avatar: "🤖",
-  color: "#059669",
+  color: "#047857",
   tone: "amigavel",
   greeting: "Olá! Como posso ajudar?",
   useEmojis: true,

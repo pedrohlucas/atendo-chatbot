@@ -84,7 +84,7 @@ export default function OverviewPage() {
                   <span
                     className={cn(
                       "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-sm font-bold",
-                      s.done ? "border-brand-600 bg-brand-600 text-white" : "border-brand-200 text-brand-700",
+                      s.done ? "border-brand-600 bg-brand-600 text-sobre-tinta" : "border-brand-200 text-brand-700",
                     )}
                   >
                     {s.done ? <Check className="h-4 w-4" aria-label="Feito" /> : i + 1}
@@ -142,13 +142,14 @@ export default function OverviewPage() {
                 const d = new Date(a.start);
                 const isToday = d.toDateString() === now.toDateString();
                 return (
-                  <li key={a.id} className={cn("grid grid-cols-[4.5rem_1fr] border-b border-pauta", past && "opacity-55")}>
-                    <span className="border-r border-red-200 py-3 pr-3 text-right font-bold text-brand-700">
+                  // Horário que já passou fica em cinza (sem transparência, que derruba o contraste).
+                  <li key={a.id} className="grid grid-cols-[4.5rem_1fr] border-b border-pauta">
+                    <span className={cn("border-r border-red-200 py-3 pr-3 text-right font-bold", past ? "text-grafite-2" : "text-brand-700")}>
                       <span className="block text-xs font-normal text-grafite-2">{isToday ? "hoje" : d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")}</span>
                       {formatTime(a.start)}
                     </span>
                     <span className="py-3 pl-4">
-                      <span className="block font-bold">{a.clientName}</span>
+                      <span className={cn("block font-bold", past && "text-grafite-2")}>{a.clientName}</span>
                       <span className="text-[0.9375rem] text-grafite-2">
                         {a.serviceName}
                         {a.status === "pendente" && <span className="ml-2 font-bold text-grafite">(a confirmar)</span>}

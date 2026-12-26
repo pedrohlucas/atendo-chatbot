@@ -112,7 +112,7 @@ export function QuickSetupForm() {
                 onClick={() => patch({ weekdaysOpen: d.weekdaysOpen.map((v, j) => (j === i ? !v : v)) })}
                 className={cn(
                   "h-10 w-11 rounded-md border text-sm transition-colors",
-                  d.weekdaysOpen[i] ? "border-brand-600 bg-brand-600 font-bold text-white" : "border-pauta bg-folha text-grafite-2 hover:border-brand-200",
+                  d.weekdaysOpen[i] ? "border-brand-600 bg-brand-600 font-bold text-sobre-tinta" : "border-pauta bg-folha text-grafite-2 hover:border-brand-200",
                 )}
               >
                 {w}

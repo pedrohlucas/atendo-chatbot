@@ -11,11 +11,11 @@ import { cn, isDirty } from "@/lib/utils";
 
 const AVATARS = ["🤖", "👩‍⚕️", "👨‍⚕️", "🦷", "⚖️", "💆", "🐾", "😊", "🌿", "💬"];
 const COLORS = [
-  { hex: "#059669", name: "Verde" },
-  { hex: "#0284c7", name: "Azul" },
-  { hex: "#7c3aed", name: "Roxo" },
-  { hex: "#db2777", name: "Rosa" },
-  { hex: "#ea580c", name: "Laranja" },
+  { hex: "#047857", name: "Verde" },
+  { hex: "#0369a1", name: "Azul" },
+  { hex: "#6d28d9", name: "Roxo" },
+  { hex: "#be185d", name: "Rosa" },
+  { hex: "#c2410c", name: "Laranja" },
   { hex: "#0f172a", name: "Grafite" },
 ];
 const AVATAR_NAMES: Record<string, string> = {
@@ -267,7 +267,7 @@ function ChatPreview({ persona }: { persona: BotPersona }) {
         <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-lg">{persona.avatar}</div>
         <div className="flex-1">
           <p className="text-sm font-semibold">{persona.name || "Assistente"}</p>
-          <p className="text-xs opacity-80">{answering ? "digitando…" : "Conversa de teste"}</p>
+          <p className="text-xs">{answering ? "digitando…" : "Conversa de teste"}</p>
         </div>
         <button onClick={restart} title="Recomeçar" aria-label="Recomeçar teste" className="rounded p-1 hover:bg-white/10">
           <RotateCcw className="h-4 w-4" />

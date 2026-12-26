@@ -200,7 +200,7 @@ async function Funil({ searchParams }: { searchParams: PageProps<"/admin">["sear
                       </td>
                       <td className="px-4 py-3 text-right">
                         {zap ? (
-                          <a href={zap} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center whitespace-nowrap rounded-md bg-brand-600 px-3 font-bold text-white hover:bg-brand-500">
+                          <a href={zap} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center whitespace-nowrap rounded-md bg-brand-600 px-3 font-bold text-sobre-tinta hover:bg-brand-500">
                             Chamar no WhatsApp
                           </a>
                         ) : (
