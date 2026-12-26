@@ -32,6 +32,8 @@ export const linkWhatsappVendas = () =>
 // Contato que aparece nos Termos e na Política de Privacidade (pedidos sobre
 // dados pessoais chegam aqui).
 export const CONTATO_EMAIL = "atenddochat@gmail.com";
-// Razão social e CNPJ, quando houver empresa aberta. Vazio: as páginas legais
-// mostram só o nome do produto e o contato.
+// Razão social e CNPJ, quando houver empresa aberta. Aparece no rodapé do site e
+// nos Termos/Privacidade (a Meta confere isso na verificação da empresa).
+// Exemplo: "Fulano de Tal 12345678000190, CNPJ 12.345.678/0001-90"
+// Vazio: as páginas mostram só o nome do produto e o contato.
 export const EMPRESA = "";

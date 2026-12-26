@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Logo } from "@/components/logo";
+import { CONTATO_EMAIL, EMPRESA } from "@/lib/brand";
 
 // Páginas legais (Termos e Privacidade): texto corrido, fácil de ler e de imprimir.
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
@@ -19,6 +20,7 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
           <Link href="/privacidade" className="hover:text-brand-700 hover:underline">Política de Privacidade</Link>
           <Link href="/" className="hover:text-brand-700 hover:underline">Voltar ao site</Link>
         </nav>
+        {EMPRESA && <p className="mx-auto max-w-3xl px-5 pb-8 text-xs text-grafite-2 sm:px-8">{EMPRESA} · {CONTATO_EMAIL}</p>}
       </footer>
     </div>
   );

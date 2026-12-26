@@ -4,7 +4,7 @@ import { ComoFunciona } from "@/components/site/como-funciona";
 import { QuickSetupForm } from "@/components/site/quick-setup-form";
 import { SegmentExamples } from "@/components/site/segment-examples";
 import { AlemDeResponder } from "@/components/site/alem-de-responder";
-import { BRAND, PLANO, linkWhatsappVendas } from "@/lib/brand";
+import { BRAND, EMPRESA, PLANO, linkWhatsappVendas } from "@/lib/brand";
 import { Logo } from "@/components/logo";
 
 // Landing page. Mesma identidade do painel ("mesa da recepção"): quem compra
@@ -205,6 +205,7 @@ export default function LandingPage() {
             <Link href="/privacidade" className="hover:text-brand-700 hover:underline">Privacidade</Link>
             <Link href="/login" className="font-bold text-brand-700 hover:underline">Entrar no painel</Link>
           </nav>
+          {EMPRESA && <p className="w-full text-xs">{EMPRESA}</p>}
         </div>
       </footer>
     </div>
