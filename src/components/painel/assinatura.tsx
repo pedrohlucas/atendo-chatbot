@@ -5,11 +5,18 @@ import { useId, useState } from "react";
 import { Badge, Button, Card, CardHeader, ConfirmDialog, Dialog, Field, Input } from "@/components/ui";
 import { abrirFatura, assinar, cancelarAssinaturaAtual, comecarTeste } from "@/lib/acoes-painel";
 import { DIAS_DE_TESTE, TESTES_POR_DIA } from "@/lib/assinatura";
-import { BRAND, PLANO } from "@/lib/brand";
+import { BRAND, PLANO, precoPorDia } from "@/lib/brand";
 import { usePanel } from "@/lib/store";
 
 // Teste grátis e assinatura no painel: o aviso do topo, a janela para começar
 // o teste e o cartão da página Conta.
+
+// "Falta 1 dia" / "Faltam 3 dias" / "Último dia" do teste grátis.
+const faltam = (iso: string) => {
+  const n = Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
+  if (n <= 1) return `Último dia do teste grátis (até ${dia(iso)}).`;
+  return `Faltam ${n} dias do teste grátis (até ${dia(iso)}).`;
+};
 
 const dia = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
 
@@ -38,11 +45,24 @@ export function TesteGratisDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog onClose={onClose} labelledBy={id} className="w-full max-w-md">
       <Card className="p-5">
-        <h2 id={id} className="text-balance text-lg font-extrabold">Começar {DIAS_DE_TESTE} dias de teste grátis</h2>
+        <h2 id={id} className="text-balance text-lg font-extrabold">{DIAS_DE_TESTE} dias com a assistente atendendo de verdade</h2>
         <p className="mt-2 text-[0.9375rem] text-grafite-2">
-          Durante o teste, a assistente responde seus clientes no WhatsApp de verdade. Deixe um contato para a gente
-          acompanhar o seu teste. Nada é cobrado.
+          A partir de agora, ela responde os clientes no seu WhatsApp a qualquer hora, inclusive de madrugada e no fim de
+          semana. Durante o teste você tem o plano completo:
         </p>
+        <ul className="mt-3 grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-2">
+          {PLANO.itens.map((it) => (
+            <li key={it} className="flex gap-2">
+              <svg aria-hidden viewBox="0 0 20 20" className="mt-0.5 size-4 shrink-0 text-brand-600"><path fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" d="m5 10.5 3.2 3L15 6.5" /></svg>
+              {it}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 rounded-md bg-papel px-3 py-2.5 text-sm text-grafite-2">
+          <strong className="text-grafite">Sem cartão e sem cobrança automática.</strong> Quando o teste acabar, você decide:
+          continuar por R$ {PLANO.preco} por mês (R$ {precoPorDia()} por dia) ou parar sem pagar nada.
+        </p>
+        <p className="mt-4 text-[0.9375rem] text-grafite-2">Deixe um contato para a gente acompanhar o seu teste.</p>
         <form className="mt-5 space-y-4" onSubmit={enviar}>
           <Field label="E-mail">
             <Input type="email" name="email" autoComplete="email" required spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} data-autofocus />
@@ -86,14 +106,14 @@ export function AvisoAssinatura() {
     <div className="mx-auto mt-4 max-w-6xl px-4 sm:px-8">
       <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[10px] border px-4 py-3 text-sm ${estilo}`}>
         <p className="min-w-0 flex-1">
-          {situacao === "sem-teste" && <>A assistente ainda não responde seus clientes no WhatsApp. Configure tudo e, quando quiser, comece {DIAS_DE_TESTE} dias de teste grátis.</>}
-          {situacao === "teste" && ate && <>Teste grátis até {dia(ate)}.</>}
-          {situacao === "vencida" && <>O período acabou e a assistente parou de responder no WhatsApp. As mensagens continuam chegando nas Conversas.</>}
+          {situacao === "sem-teste" && <>A assistente pode responder seus clientes no WhatsApp 24 horas por dia. Comece {DIAS_DE_TESTE} dias grátis, sem cartão.</>}
+          {situacao === "teste" && ate && <>{faltam(ate)} Assine para a assistente não parar de atender.</>}
+          {situacao === "vencida" && <>O teste acabou e a assistente parou de responder no WhatsApp. Por R$ {precoPorDia()} por dia, ela volta a atender agora mesmo.</>}
         </p>
         {situacao === "sem-teste" ? (
           <Button size="sm" onClick={() => setAbrir(true)}>Começar teste grátis</Button>
         ) : (
-          <Link href="/painel/conta#assinatura" className="font-bold underline">{situacao === "vencida" ? "Assinar" : "Ver assinatura"}</Link>
+          <Link href="/painel/conta#assinatura" className="font-bold underline">{situacao === "vencida" ? "Assinar agora" : "Assinar"}</Link>
         )}
       </div>
       {abrir && <TesteGratisDialog onClose={() => setAbrir(false)} />}
