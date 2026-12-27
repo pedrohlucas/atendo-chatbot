@@ -14,7 +14,11 @@ import { executar, FERRAMENTAS, type ResultadoDaFerramenta } from "./ferramentas
 import { instrucoesDaAssistente } from "./prompt";
 import { groqConfigurado, responderComGroq } from "./groq";
 
-const MODELO = process.env.ATENDDO_MODELO || "claude-opus-5-5";
+// Atendimento de WhatsApp é conversa curta: o Haiku (o Claude mais barato)
+// dá conta. Para trocar, ATENDDO_MODELO=claude-sonnet-5-5 ou claude-opus-5-5.
+const MODELO = process.env.ATENDDO_MODELO || "claude-haiku-5-5";
+// O Haiku não tem o recurso de modelo reserva quando o filtro de segurança recusa.
+const COM_RESERVA = !MODELO.startsWith("claude-haiku");
 const MAX_MENSAGENS = 30;
 const MAX_TEXTO = 1500;
 const MAX_VOLTAS = 8; // idas e vindas com a agenda numa mesma resposta
@@ -97,8 +101,7 @@ async function* responderComClaude(p: Pedido): AsyncGenerator<string, Resultado>
         system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
         messages: mensagens,
         // Se o filtro de segurança recusar, a API tenta de novo no modelo indicado.
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
+        ...(COM_RESERVA ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
       },
       { signal: p.signal },
     );
