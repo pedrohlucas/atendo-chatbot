@@ -90,7 +90,7 @@ export default function Privacidade() {
         <li><strong>Vercel</strong>: hospedagem do site e do painel.</li>
         <li><strong>Meta (WhatsApp Business)</strong>: envio e recebimento das mensagens.</li>
         <li><strong>Anthropic</strong>: inteligência artificial que escreve as respostas da assistente, quando ligada. As conversas são enviadas para gerar a resposta e não são usadas para treinar modelos, conforme os termos comerciais da Anthropic.</li>
-        <li><strong>Groq</strong>: transformação de áudio em texto.</li>
+        <li><strong>Groq</strong>: inteligência artificial que escreve as respostas da assistente (quando a Anthropic não está ligada) e transformação de áudio em texto. As conversas e os áudios são enviados só para gerar a resposta ou o texto.</li>
         <li><strong>Google</strong>: login com o Google e Google Agenda, só se você conectar.</li>
         <li><strong>Asaas</strong>: cobrança da assinatura.</li>
         <li><strong>Serviço de avisos do navegador</strong> (Google, Apple ou Mozilla, conforme o aparelho): entrega dos avisos que você ligar.</li>
