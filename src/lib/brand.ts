@@ -6,8 +6,7 @@ export const BRAND = {
     "Chatbot de WhatsApp para clínicas, escritórios e pequenos negócios: responde clientes, agenda horários e gera relatórios.",
 };
 
-// Um plano só. O valor não aparece na landing (a pessoa consulta pelo
-// WhatsApp); ele é cobrado na hora de assinar, dentro do painel.
+// Um plano só, cobrado por mês dentro do painel.
 export const PLANO = {
   preco: 97,
   itens: [
@@ -22,10 +21,13 @@ export const PLANO = {
   ],
 };
 
+// Quanto dá por dia (mês de 30 dias), já no formato "3,23".
+export const precoPorDia = () => (PLANO.preco / 30).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 // WhatsApp de vendas: só dígitos, com 55 e DDD (ex.: "5511999998888").
-// Enquanto estiver vazio, o botão da landing leva para o cadastro.
+// Vazio: a landing não mostra o link de falar com a gente.
 export const WHATSAPP_VENDAS = "";
-const MENSAGEM_VENDAS = `Olá! Vi o site da ${BRAND.name} e quero saber o valor para o meu negócio.`;
+const MENSAGEM_VENDAS = `Olá! Vi o site da ${BRAND.name} e tenho uma dúvida antes de começar.`;
 export const linkWhatsappVendas = () =>
   WHATSAPP_VENDAS ? `https://wa.me/${WHATSAPP_VENDAS}?text=${encodeURIComponent(MENSAGEM_VENDAS)}` : null;
 

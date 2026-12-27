@@ -4,7 +4,8 @@ import { ComoFunciona } from "@/components/site/como-funciona";
 import { QuickSetupForm } from "@/components/site/quick-setup-form";
 import { SegmentExamples } from "@/components/site/segment-examples";
 import { AlemDeResponder } from "@/components/site/alem-de-responder";
-import { BRAND, EMPRESA, PLANO, linkWhatsappVendas } from "@/lib/brand";
+import { BRAND, EMPRESA, PLANO, linkWhatsappVendas, precoPorDia } from "@/lib/brand";
+import { DIAS_DE_TESTE } from "@/lib/assinatura";
 import { Logo } from "@/components/logo";
 
 // Landing page. Mesma identidade do painel ("mesa da recepção"): quem compra
@@ -34,6 +35,10 @@ const FAQ = [
   {
     q: "E os dados dos meus clientes?",
     a: "As conversas ficam acessíveis só para a sua equipe e não são vendidas nem usadas para anúncios. Se você excluir a conta, tudo é apagado. Os detalhes estão na Política de Privacidade.",
+  },
+  {
+    q: "O que acontece quando o teste grátis acaba?",
+    a: `A assistente para de responder no WhatsApp e nada é cobrado, porque não pedimos cartão. Suas configurações e conversas continuam salvas. Para continuar, é só assinar no painel por R$ ${PLANO.preco} por mês.`,
   },
   {
     q: "Tem fidelidade?",
@@ -91,7 +96,7 @@ export default function LandingPage() {
                 Ver o painel de exemplo
               </Link>
             </div>
-            <p className="mt-4 text-sm text-grafite-2">Leva uns 2 minutos. Nada é cobrado para criar a conta, e você ainda tem 7 dias de teste grátis.</p>
+            <p className="mt-4 text-sm text-grafite-2">Leva uns 2 minutos. {DIAS_DE_TESTE} dias grátis, sem cartão. Depois, R$ {PLANO.preco} por mês.</p>
           </div>
           {/* Espaço do celular: ele nasce aqui e desce até "Como funciona" com a rolagem. */}
           <div
@@ -132,43 +137,51 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Preço: um plano só, com tudo. O valor sai na conversa pelo WhatsApp. */}
+        {/* Preço: um plano só, com tudo, e o teste grátis. */}
         <section id="preco" aria-labelledby="preco-titulo" className="mx-auto grid max-w-6xl scroll-mt-20 gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[0.75fr_1.25fr]">
           <div>
-            <h2 id="preco-titulo" className="text-balance text-[2rem] font-extrabold leading-tight tracking-[-0.02em]">Um plano só, com tudo incluído</h2>
-            <p className="mt-4 max-w-[38ch] text-pretty text-grafite-2">
-              {whatsapp ? "Chame a gente no WhatsApp, conte como é o seu negócio e receba o valor." : "Tudo o que a assistente faz, num plano só."} Sem
-              fidelidade e sem taxa de instalação.
+            <h2 id="preco-titulo" className="text-balance text-[2rem] font-extrabold leading-tight tracking-[-0.02em]">
+              R$ {precoPorDia()} por dia para nenhum cliente ficar sem resposta
+            </h2>
+            <p className="mt-4 max-w-[40ch] text-pretty text-grafite-2">
+              Uma assistente que responde o seu WhatsApp 24 horas por dia, 7 dias por semana, inclusive à noite, no fim de
+              semana e no feriado. Custa menos do que um dia de trabalho de uma recepcionista, e atende o mês inteiro.
             </p>
+            <dl className="mt-8 max-w-[40ch] divide-y divide-pauta border-y border-pauta text-[0.9375rem]">
+              <div className="flex justify-between gap-4 py-3"><dt className="text-grafite-2">Fidelidade</dt><dd className="text-right font-bold">Nenhuma, cancele quando quiser</dd></div>
+              <div className="flex justify-between gap-4 py-3"><dt className="text-grafite-2">Taxa de instalação</dt><dd className="text-right font-bold">Não tem</dd></div>
+              <div className="flex justify-between gap-4 py-3"><dt className="text-grafite-2">Para testar</dt><dd className="text-right font-bold">{DIAS_DE_TESTE} dias grátis, sem cartão</dd></div>
+            </dl>
           </div>
           <div className="max-w-md rounded-[10px] border-2 border-brand-600 bg-folha p-7">
-            <p className="text-[1.0625rem] font-bold">O que vem no plano</p>
-            <ul className="mt-4 divide-y divide-pauta border-y border-pauta">
+            <p className="text-[1.0625rem] font-bold">Plano {BRAND.name}</p>
+            <p className="mt-3 flex items-baseline gap-1.5">
+              <span className="text-lg font-bold">R$</span>
+              <span className="text-[3.5rem] font-extrabold leading-none tracking-[-0.03em]">{PLANO.preco}</span>
+              <span className="text-grafite-2">por mês</span>
+            </p>
+            <p className="mt-1.5 text-sm text-grafite-2">Dá R$ {precoPorDia()} por dia. Pix, boleto ou cartão.</p>
+            <ul className="mt-6 divide-y divide-pauta border-y border-pauta">
               {PLANO.itens.map((it) => (
-                <li key={it} className="py-2.5">{it}</li>
+                <li key={it} className="flex gap-3 py-2.5">
+                  <svg aria-hidden viewBox="0 0 20 20" className="mt-0.5 size-5 shrink-0 text-brand-600"><path fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="m5 10.5 3.2 3L15 6.5" /></svg>
+                  {it}
+                </li>
               ))}
             </ul>
-            {whatsapp ? (
-              <>
-                <a
-                  href={whatsapp}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-7 inline-flex h-11 w-full items-center justify-center rounded-md bg-brand-600 font-bold text-sobre-tinta transition-colors hover:bg-brand-500"
-                >
-                  Consultar o valor no WhatsApp
-                </a>
-                <p className="mt-3 text-center text-sm text-grafite-2">
-                  Prefere começar já? <Link href="/cadastro" className="font-bold text-brand-700 hover:underline">Crie sua conta</Link>.
-                </p>
-              </>
-            ) : (
-              <Link
-                href="/cadastro"
-                className="mt-7 inline-flex h-11 w-full items-center justify-center rounded-md bg-brand-600 font-bold text-sobre-tinta transition-colors hover:bg-brand-500"
-              >
-                Criar minha conta
-              </Link>
+            <Link
+              href="/cadastro"
+              className="mt-7 inline-flex h-12 w-full items-center justify-center rounded-md bg-brand-600 text-[1.0625rem] font-bold text-sobre-tinta transition-colors hover:bg-brand-500"
+            >
+              Começar {DIAS_DE_TESTE} dias grátis
+            </Link>
+            <p className="mt-3 text-center text-sm text-grafite-2">
+              Sem cartão. Quando o teste acaba, nada é cobrado sozinho: você só paga se quiser continuar.
+            </p>
+            {whatsapp && (
+              <p className="mt-4 text-center text-sm text-grafite-2">
+                Ficou com dúvida? <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="font-bold text-brand-700 hover:underline">Fale com a gente no WhatsApp</a>.
+              </p>
             )}
           </div>
         </section>
