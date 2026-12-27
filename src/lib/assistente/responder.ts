@@ -1,21 +1,26 @@
 import "server-only";
 
 // O "cérebro" da assistente, usado pelo chat de teste e pelo WhatsApp: recebe
-// a conversa, conversa com o Claude, usa as ferramentas da agenda e devolve o
+// a conversa, conversa com a IA, usa as ferramentas da agenda e devolve o
 // texto da resposta aos pedaços, conforme ele é escrito.
+//
+// Com ANTHROPIC_API_KEY, usa o Claude. Sem ela e com GROQ_API_KEY, usa um
+// modelo aberto pela Groq (gratuito, em src/lib/assistente/groq.ts).
 
 import Anthropic from "@anthropic-ai/sdk";
 import type { BotPersona, KnowledgeBase, MessageAuthor } from "@/lib/types";
 import { agoraPorExtenso } from "./agenda";
 import { executar, FERRAMENTAS, type ResultadoDaFerramenta } from "./ferramentas";
 import { instrucoesDaAssistente } from "./prompt";
+import { groqConfigurado, responderComGroq } from "./groq";
 
 const MODELO = process.env.ATENDDO_MODELO || "claude-opus-5-5";
 const MAX_MENSAGENS = 30;
 const MAX_TEXTO = 1500;
 const MAX_VOLTAS = 8; // idas e vindas com a agenda numa mesma resposta
 
-export const iaConfigurada = () => Boolean(process.env.ANTHROPIC_API_KEY);
+const claudeConfigurado = () => Boolean(process.env.ANTHROPIC_API_KEY);
+export const iaConfigurada = () => claudeConfigurado() || groqConfigurado();
 
 let cliente: Anthropic | null = null;
 const anthropic = () => (cliente ??= new Anthropic());
@@ -67,7 +72,11 @@ function paraMensagens(historico: Pedido["historico"], contexto: string): Anthro
   ];
 }
 
-export async function* responder(p: Pedido): AsyncGenerator<string, Resultado> {
+export function responder(p: Pedido): AsyncGenerator<string, Resultado> {
+  return claudeConfigurado() ? responderComClaude(p) : responderComGroq(p);
+}
+
+async function* responderComClaude(p: Pedido): AsyncGenerator<string, Resultado> {
   const resultado: Resultado = { mudouAgenda: false, chamouEquipe: false };
   const mensagens = paraMensagens(p.historico, p.contexto);
   if (!mensagens) return resultado;
