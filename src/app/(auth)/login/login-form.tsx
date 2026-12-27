@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useRef, useState } from "react";
 import { BotaoGoogle } from "@/components/auth/botao-google";
+import { CodigoPorEmail } from "@/components/auth/codigo-por-email";
 import { Button, Field, Input } from "@/components/ui";
 import { entrar, entrarNoExemplo } from "@/lib/acoes-conta";
 import { usePanel } from "@/lib/store";
@@ -16,6 +17,7 @@ export function LoginForm({ google }: { google: boolean }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [codigo, setCodigo] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
 
   async function submit(e: React.FormEvent) {
@@ -23,6 +25,11 @@ export function LoginForm({ google }: { google: boolean }) {
     setEnviando(true);
     setError("");
     const r = await entrar(email, password).catch(() => ({ ok: false as const, erro: "Sem conexão com o servidor. Tente de novo." }));
+    if (r.ok && "codigo" in r) {
+      setEnviando(false);
+      setCodigo(true);
+      return;
+    }
     if (r.ok) {
       signInAccount(r.conta);
       router.push("/painel");
@@ -31,6 +38,17 @@ export function LoginForm({ google }: { google: boolean }) {
     setEnviando(false);
     setError(r.erro);
     emailRef.current?.focus();
+  }
+
+  if (codigo) {
+    return (
+      <CodigoPorEmail
+        email={email.trim().toLowerCase()}
+        titulo="Confirme que é você"
+        motivo="É a primeira vez que você entra por este navegador."
+        aoVoltar={() => { setCodigo(false); setPassword(""); }}
+      />
+    );
   }
 
   return (

@@ -19,3 +19,6 @@ export const COOKIE_SEGURO = {
 
 // Cookie do modo "clínica de exemplo", que não precisa de conta.
 export const DEMO_COOKIE = "atenddo-demo";
+
+// Cookie que marca o navegador como "já confirmou o código do e-mail".
+export const APARELHO_COOKIE = "atenddo-aparelho";

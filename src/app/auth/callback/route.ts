@@ -4,6 +4,7 @@ import { negocioDoUsuario } from "@/db/painel";
 import { DEMO_COOKIE } from "@/lib/supabase/config";
 import { supabaseServer } from "@/lib/supabase/server";
 import { caminhoInterno } from "@/lib/site";
+import { lembrarAparelho } from "@/lib/aparelho";
 
 // Destino do link que o Supabase manda por e-mail (confirmar conta, trocar
 // senha). Troca o código do link por uma sessão e segue para o painel.
@@ -27,6 +28,8 @@ export async function GET(request: NextRequest) {
   // Conta nova pelo Google: o negócio nasce aqui.
   const { data } = await supabase.auth.getUser();
   if (data.user) await negocioDoUsuario(data.user).catch((e) => console.error("[callback]", e));
+  // Link do e-mail ou Google já provam quem é: este navegador vira conhecido.
+  if (data.user) await lembrarAparelho(data.user.id).catch((e) => console.error("[callback] aparelho", e));
 
   const resposta = NextResponse.redirect(new URL(next, origin));
   resposta.cookies.delete(DEMO_COOKIE);

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { COOKIE_SEGURO, DEMO_COOKIE, SUPABASE_KEY, SUPABASE_URL, supabaseConfigurado } from "@/lib/supabase/config";
+import { APARELHO_COOKIE, COOKIE_SEGURO, DEMO_COOKIE, SUPABASE_KEY, SUPABASE_URL, supabaseConfigurado } from "@/lib/supabase/config";
 
 // Renova a sessão do Supabase a cada requisição do painel e manda para o login
 // quem não está logado. É só a checagem otimista: quem decide o acesso aos
@@ -22,7 +22,12 @@ export async function proxy(request: NextRequest) {
   });
 
   const { data } = await supabase.auth.getClaims();
-  const logado = Boolean(data?.claims);
+  // Entrou só com senha e o navegador não tem o cookie de aparelho conhecido:
+  // ainda falta o código do e-mail. (A conferência de verdade, no banco, fica
+  // nas ações do servidor.)
+  const amr = (data?.claims as { amr?: { method?: string }[] } | undefined)?.amr ?? [];
+  const soSenha = amr.length > 0 && amr.every((m) => m.method === "password");
+  const logado = Boolean(data?.claims) && !(soSenha && !request.cookies.has(APARELHO_COOKIE));
   const demo = request.cookies.has(DEMO_COOKIE);
 
   if (!logado && !demo && request.nextUrl.pathname.startsWith("/painel")) {

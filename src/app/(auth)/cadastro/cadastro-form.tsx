@@ -1,17 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { clearDraft, draftToKnowledge, useDraft } from "@/lib/onboarding-draft";
 import { BotaoGoogle } from "@/components/auth/botao-google";
+import { CodigoPorEmail } from "@/components/auth/codigo-por-email";
 import { Button, Field, Input } from "@/components/ui";
 import { criarConta } from "@/lib/acoes-conta";
-import { usePanel } from "@/lib/store";
 
 export function CadastroForm({ google }: { google: boolean }) {
-  const router = useRouter();
-  const signInAccount = usePanel((s) => s.signInAccount);
   // Se a pessoa veio do mini-formulário da landing, aproveita o que ela já preencheu.
   const draft = useDraft();
   const [form, setForm] = useState({ name: "", email: "", businessName: "", password: "" });
@@ -42,26 +39,18 @@ export function CadastroForm({ google }: { google: boolean }) {
     }
     // O que veio da landing já está salvo no servidor junto com a conta.
     clearDraft();
-    if ("confirmar" in r) {
-      setConfirmar(true);
-      return;
-    }
-    signInAccount(r.conta);
-    router.push("/painel");
+    setEnviando(false);
+    setConfirmar(true);
   }
 
   if (confirmar) {
     return (
-      <>
-        <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.015em]">Confirme o seu e-mail</h1>
-        <p className="mt-3 text-pretty text-grafite-2">
-          Enviamos um link para <strong className="text-grafite">{form.email}</strong>. Abra o link para ativar a conta e
-          entrar no painel. Se não aparecer em alguns minutos, olhe a caixa de spam.
-        </p>
-        <p className="mt-6 text-sm text-slate-500">
-          Já confirmou? <Link href="/login" className="font-medium text-brand-700 hover:underline">Entrar</Link>
-        </p>
-      </>
+      <CodigoPorEmail
+        email={form.email.trim().toLowerCase()}
+        titulo="Confirme o seu e-mail"
+        motivo="Falta só um passo para entrar no painel."
+        aoVoltar={() => setConfirmar(false)}
+      />
     );
   }
 

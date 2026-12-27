@@ -4,6 +4,7 @@ import type { User } from "@supabase/supabase-js";
 import { db } from "@/db";
 import { agendamentos, conversas, mensagens, negocios } from "@/db/schema";
 import { supabaseServer } from "@/lib/supabase/server";
+import { sessaoCompleta } from "@/lib/aparelho";
 import { situacaoDaAssinatura, type Assinatura } from "@/lib/assinatura";
 import type { Appointment, BotPersona, Conversation, Integrations, KnowledgeBase } from "@/lib/types";
 
@@ -19,14 +20,22 @@ export interface DadosPainel {
 
 type Negocio = typeof negocios.$inferSelect;
 
+// Quem está logado, com a sessão completa (senha em navegador novo só vale
+// depois do código do e-mail).
+export async function usuarioLogado(): Promise<User | null> {
+  const supabase = await supabaseServer();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user || !(await sessaoCompleta(supabase, data.user))) return null;
+  return data.user;
+}
+
 // Negócio de quem está logado. Toda ação do painel começa por aqui: sem
 // sessão válida, nada é lido nem gravado.
 export async function meuNegocio(): Promise<{ user: User; negocio: Negocio } | null> {
-  const supabase = await supabaseServer();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return null;
-  const negocio = await negocioDoUsuario(data.user);
-  return { user: data.user, negocio };
+  const user = await usuarioLogado();
+  if (!user) return null;
+  const negocio = await negocioDoUsuario(user);
+  return { user, negocio };
 }
 
 // Lê o negócio do usuário; se faltar (conta criada pelo Google ou fora do
