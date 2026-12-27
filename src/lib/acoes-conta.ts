@@ -7,7 +7,8 @@ import { cookies } from "next/headers";
 import type { AuthError, User } from "@supabase/supabase-js";
 import { db } from "@/db";
 import { negocios } from "@/db/schema";
-import { dadosDoPainel, negocioDoUsuario, type DadosPainel } from "@/db/painel";
+import { dadosDoPainel, negocioDoUsuario, usuarioLogado, type DadosPainel } from "@/db/painel";
+import { aparelhoConhecido, lembrarAparelho } from "@/lib/aparelho";
 import { COOKIE_SEGURO, DEMO_COOKIE, supabaseConfigurado } from "@/lib/supabase/config";
 import { supabaseServer } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/site";
@@ -33,7 +34,9 @@ function traduz(e: AuthError): string {
     case "invalid_credentials":
       return "E-mail ou senha incorretos.";
     case "email_not_confirmed":
-      return "Falta confirmar o seu e-mail. Abra o link que enviamos para a sua caixa de entrada.";
+      return "Falta confirmar o seu e-mail. Digite o código que enviamos para a sua caixa de entrada.";
+    case "otp_expired":
+      return "Esse código expirou ou não confere. Confira os números ou peça um código novo.";
     case "user_already_exists":
     case "email_exists":
       return "Já existe uma conta com esse e-mail. Entre com a sua senha.";
@@ -44,6 +47,7 @@ function traduz(e: AuthError): string {
     case "email_address_invalid":
       return "Esse e-mail não parece válido. Confira se está digitado certo.";
     case "over_email_send_rate_limit":
+      return "Acabamos de mandar um e-mail. Espere um minuto antes de pedir outro.";
     case "over_request_rate_limit":
       return "Muitas tentativas seguidas. Espere um minuto e tente de novo.";
     default:
@@ -72,9 +76,56 @@ async function carregar(user: User): Promise<ContaServidor> {
 
 export async function minhaConta(): Promise<ContaServidor | null> {
   if (!supabaseConfigurado) return null;
+  const user = await usuarioLogado();
+  return user ? carregar(user) : null;
+}
+
+// ---- Código por e-mail -------------------------------------------------------
+
+type PedeCodigo = { ok: true; codigo: true };
+const CODIGO: PedeCodigo = { ok: true, codigo: true };
+const limpaEmail = (v: unknown) => textoOu(v).trim().toLowerCase().slice(0, 200);
+
+// Manda um código de acesso para o e-mail (modelo "Magic Link" do Supabase).
+// Conta ainda não confirmada recebe de novo o e-mail de confirmação, que
+// também traz o código.
+// "pedidoAgora": a pessoa clicou em "mandar outro". Fora isso, se o Supabase
+// acabou de mandar um código (limite de 1 por minuto), o anterior ainda vale.
+async function enviarCodigo(email: string, pedidoAgora = false): Promise<PedeCodigo | Falha> {
+  if (!(await dentroDoLimite(`codigo:enviar:${email}`, 6, 3600))) return DEVAGAR;
   const supabase = await supabaseServer();
-  const { data } = await supabase.auth.getUser();
-  return data.user ? carregar(data.user) : null;
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+  if (!error) return CODIGO;
+  if (error.code === "over_email_send_rate_limit" && !pedidoAgora) return CODIGO;
+  if (error.code === "over_email_send_rate_limit" || error.code === "over_request_rate_limit") return { ok: false, erro: traduz(error) };
+  const reenvio = await supabase.auth.resend({ type: "signup", email });
+  if (!reenvio.error) return CODIGO;
+  console.error("[codigo]", error.code, reenvio.error.code);
+  return { ok: false, erro: traduz(reenvio.error) };
+}
+
+export async function reenviarCodigo(email: string): Promise<PedeCodigo | Falha> {
+  if (!supabaseConfigurado) return SEM_SUPABASE;
+  const limpo = limpaEmail(email);
+  if (!limpo.includes("@")) return { ok: false, erro: "Esse e-mail não parece válido. Confira se está digitado certo." };
+  if (!(await dentroDoLimite(`codigo:ip:${await ipDoVisitante()}`, 20, 3600))) return DEVAGAR;
+  return enviarCodigo(limpo, true);
+}
+
+// Confere o código. Deu certo: abre a sessão e este navegador vira conhecido.
+export async function confirmarCodigo(email: string, codigo: string): Promise<{ ok: true; conta: ContaServidor } | Falha> {
+  if (!supabaseConfigurado) return SEM_SUPABASE;
+  const limpo = limpaEmail(email);
+  const token = textoOu(codigo).replace(/\D/g, "");
+  if (token.length < 6 || token.length > 10) return { ok: false, erro: "Digite o código de números que chegou no seu e-mail." };
+  // Contra tentar códigos em série: 8 tentativas a cada 15 min por e-mail.
+  if (!(await dentroDoLimite(`codigo:conferir:${limpo}`, 8, 900)) || !(await dentroDoLimite(`codigo:ip:${await ipDoVisitante()}`, 40, 900))) return DEVAGAR;
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.auth.verifyOtp({ email: limpo, token, type: "email" });
+  if (error || !data.user) return { ok: false, erro: error ? traduz(error) : "Esse código expirou ou não confere. Confira os números ou peça um código novo." };
+  await lembrarAparelho(data.user.id);
+  await saiDoExemplo();
+  return { ok: true, conta: await carregar(data.user) };
 }
 
 export async function criarConta(input: {
@@ -83,7 +134,7 @@ export async function criarConta(input: {
   password: string;
   businessName: string;
   knowledge?: KnowledgeBase;
-}): Promise<{ ok: true; conta: ContaServidor } | { ok: true; confirmar: true } | Falha> {
+}): Promise<PedeCodigo | Falha> {
   if (!supabaseConfigurado) return SEM_SUPABASE;
   const name = textoOu(input?.name).trim().slice(0, 120);
   const businessName = textoOu(input?.businessName).trim().slice(0, 120);
@@ -123,11 +174,15 @@ export async function criarConta(input: {
     .onConflictDoNothing();
 
   await saiDoExemplo();
-  if (!data.session) return { ok: true, confirmar: true };
-  return { ok: true, conta: await carregar(data.user) };
+  // Com "Confirm email" ligado no Supabase, ele mesmo já mandou o e-mail com o
+  // código. Desligado, a conta já nasce logada: fecha essa sessão e manda o
+  // código, porque o e-mail ainda não foi provado.
+  if (!data.session) return CODIGO;
+  await supabase.auth.signOut({ scope: "local" });
+  return enviarCodigo(email);
 }
 
-export async function entrar(email: string, password: string): Promise<{ ok: true; conta: ContaServidor } | Falha> {
+export async function entrar(email: string, password: string): Promise<{ ok: true; conta: ContaServidor } | PedeCodigo | Falha> {
   if (!supabaseConfigurado) return SEM_SUPABASE;
   const limpo = textoOu(email).trim().toLowerCase().slice(0, 200);
   // Contra adivinhar senha: 8 tentativas a cada 15 min por e-mail e 30 por IP.
@@ -135,7 +190,13 @@ export async function entrar(email: string, password: string): Promise<{ ok: tru
   if (!(await dentroDoLimite(`login:email:${limpo}`, 8, 900)) || !(await dentroDoLimite(`login:ip:${ip}`, 30, 900))) return DEVAGAR;
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.signInWithPassword({ email: limpo, password: textoOu(password).slice(0, 200) });
+  if (error?.code === "email_not_confirmed") return enviarCodigo(limpo);
   if (error || !data.user) return { ok: false, erro: error ? traduz(error) : "E-mail ou senha incorretos." };
+  // Navegador novo: a senha está certa, mas falta o código do e-mail.
+  if (!(await aparelhoConhecido(data.user.id))) {
+    await supabase.auth.signOut({ scope: "local" });
+    return enviarCodigo(limpo);
+  }
   await saiDoExemplo();
   return { ok: true, conta: await carregar(data.user) };
 }
@@ -154,9 +215,8 @@ export async function entrarNoExemplo() {
 
 export async function atualizarNome(name: string): Promise<{ ok: true } | Falha> {
   if (!supabaseConfigurado) return { ok: true };
+  if (!(await usuarioLogado())) return { ok: true }; // clínica de exemplo: fica só no navegador
   const supabase = await supabaseServer();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return { ok: true }; // clínica de exemplo: fica só no navegador
   const { error } = await supabase.auth.updateUser({ data: { name: textoOu(name).trim().slice(0, 120) } });
   return error ? { ok: false, erro: traduz(error) } : { ok: true };
 }

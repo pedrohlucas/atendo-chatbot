@@ -1,0 +1,14 @@
+<!-- Supabase → Authentication → Emails → Templates → Magic Link. Assunto: "Seu código do Atenddo: {{ .Token }}" -->
+<div style="background:#fbf7f0;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;color:#1c2a29">
+  <table role="presentation" width="100%" style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e6dfd2;border-radius:12px">
+    <tr><td style="padding:32px">
+      <p style="margin:0 0 24px;font-size:20px;font-weight:bold;color:#12605a">Atenddo</p>
+      <h1 style="margin:0 0 12px;font-size:22px">Seu código de acesso</h1>
+      <p style="margin:0 0 24px;font-size:15px;line-height:1.5;color:#3f4d4b">Digite este código na tela do Atenddo para confirmar que é você. Ele é pedido ao criar a conta e ao entrar por um navegador novo:</p>
+      <p style="margin:0;padding:16px;background:#fbf7f0;border-radius:8px;text-align:center;font-family:Consolas,monospace;font-size:32px;font-weight:bold;letter-spacing:8px;color:#12605a">{{ .Token }}</p>
+      <p style="margin:12px 0 0;font-size:13px;color:#5a6866">O código vale por 1 hora.</p>
+      <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#5a6866">Se não foi você, ignore este e-mail. Ninguém entra na sua conta sem este código.</p>
+    </td></tr>
+  </table>
+  <p style="max-width:480px;margin:16px auto 0;font-size:12px;color:#5a6866;text-align:center">Atenddo · atendimento automático no WhatsApp</p>
+</div>

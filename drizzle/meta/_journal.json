@@ -71,6 +71,13 @@
       "when": 1797955274851,
       "tag": "0009_testes_usados",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798399769644,
+      "tag": "0010_aparelhos_conhecidos",
+      "breakpoints": true
     }
   ]
 }

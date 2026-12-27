@@ -152,3 +152,19 @@ export const testesUsados = pgTable("testes_usados", {
   hash: text("hash").primaryKey(),
   criadoEm: criadoEm(),
 }).enableRLS();
+
+// Navegadores onde a pessoa já confirmou o código do e-mail. Entrar com senha
+// num navegador que não está aqui pede um código novo. Guardamos só o hash do
+// valor do cookie, nunca o valor.
+export const aparelhosConhecidos = pgTable(
+  "aparelhos_conhecidos",
+  {
+    hash: text("hash").primaryKey(),
+    usuarioId: uuid("usuario_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    criadoEm: criadoEm(),
+    usadoEm: timestamp("usado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("aparelhos_conhecidos_usuario_idx").on(t.usuarioId)],
+).enableRLS();
