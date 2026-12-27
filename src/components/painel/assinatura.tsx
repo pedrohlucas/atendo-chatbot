@@ -62,12 +62,11 @@ export function TesteGratisDialog({ onClose }: { onClose: () => void }) {
           <strong className="text-grafite">Sem cartão e sem cobrança automática.</strong> Quando o teste acabar, você decide:
           continuar por R$ {PLANO.preco} por mês (R$ {precoPorDia()} por dia) ou parar sem pagar nada.
         </p>
-        <p className="mt-4 text-[0.9375rem] text-grafite-2">Deixe um contato para a gente acompanhar o seu teste.</p>
         <form className="mt-5 space-y-4" onSubmit={enviar}>
           <Field label="E-mail">
             <Input type="email" name="email" autoComplete="email" required spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} data-autofocus />
           </Field>
-          <Field label="Seu WhatsApp" hint="O seu número pessoal, para falarmos com você.">
+          <Field label="Seu WhatsApp">
             <Input type="tel" name="whatsapp" autoComplete="tel" inputMode="tel" required placeholder="(11) 91234-5678…" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} />
           </Field>
           <p aria-live="polite" className="text-sm text-red-600">{erro}</p>
