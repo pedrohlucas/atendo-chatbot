@@ -11,6 +11,10 @@ import { instrucoesDaAssistente } from "./prompt";
 
 const URL_GROQ = process.env.GROQ_URL || "https://api.groq.com/openai/v1"; // a troca serve só para testes
 const MODELO = process.env.GROQ_MODELO || "openai/gpt-oss-120b";
+// Plano grátis: limite de tokens por minuto. Passou do limite, espera um pouco
+// e tenta de novo; se a espera for longa, usa um modelo menor (limite separado).
+const RESERVA = process.env.GROQ_MODELO_RESERVA || "openai/gpt-oss-20b";
+const ESPERA_MAXIMA = 8;
 const MAX_MENSAGENS = 30;
 const MAX_TEXTO = 1500;
 const MAX_VOLTAS = 6;
@@ -46,12 +50,30 @@ function paraMensagens(p: Pedido): Mensagem[] | null {
   ];
 }
 
+const dormir = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
 async function chamar(mensagens: Mensagem[], signal?: AbortSignal) {
-  const r = await fetch(`${URL_GROQ}/chat/completions`, {
+  for (let tentativa = 0; ; tentativa++) {
+    const modelo = tentativa < 2 ? MODELO : RESERVA;
+    const r = await pedir(modelo, mensagens, signal);
+    if (r.status !== 429 || tentativa >= 3) return lerResposta(r);
+    // "Please try again in 6.5s" (ou no cabeçalho retry-after).
+    const corpo = await r.text();
+    const segundos = Number(r.headers.get("retry-after")) || Number(/try again in ([\d.]+)s/.exec(corpo)?.[1]) || 2;
+    if (tentativa < 2 && segundos > ESPERA_MAXIMA) {
+      tentativa = 1; // pula direto para o modelo reserva
+      continue;
+    }
+    await dormir(Math.min(segundos, ESPERA_MAXIMA) * 1000 + 200);
+  }
+}
+
+function pedir(modelo: string, mensagens: Mensagem[], signal?: AbortSignal) {
+  return fetch(`${URL_GROQ}/chat/completions`, {
     method: "POST",
     headers: { authorization: `Bearer ${process.env.GROQ_API_KEY}`, "content-type": "application/json" },
     body: JSON.stringify({
-      model: MODELO,
+      model: modelo,
       messages: mensagens,
       tools: ferramentas,
       tool_choice: "auto",
@@ -60,6 +82,9 @@ async function chamar(mensagens: Mensagem[], signal?: AbortSignal) {
     }),
     signal: signal ?? AbortSignal.timeout(45_000),
   });
+}
+
+async function lerResposta(r: Response) {
   if (!r.ok) throw new Error(`Groq ${r.status}: ${(await r.text()).slice(0, 300)}`);
   const dados = (await r.json()) as { choices?: { finish_reason?: string; message?: { content?: string | null; tool_calls?: Chamada[] } }[] };
   return dados.choices?.[0] ?? {};

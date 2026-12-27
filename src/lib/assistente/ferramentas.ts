@@ -129,7 +129,7 @@ export async function executar(
       const c = campos(input, ["motivo"] as const);
       if (!c) return invalido;
       if (chamarEquipe) await chamarEquipe(c.motivo.slice(0, 200));
-      return { texto: chamarEquipe ? "A equipe foi chamada e vai continuar a conversa." : "Conversa de teste: no WhatsApp, a equipe seria chamada agora.", chamouEquipe: true };
+      return { texto: chamarEquipe ? "Equipe chamada. Avise o cliente, com as suas palavras e no seu tom, que alguém da equipe vai continuar a conversa." : "Conversa de teste: no WhatsApp, a equipe seria chamada agora.", chamouEquipe: true };
     }
     default:
       return { texto: `Ferramenta desconhecida: ${nome}.`, erro: true };
