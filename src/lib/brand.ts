@@ -26,7 +26,7 @@ export const precoPorDia = () => (PLANO.preco / 30).toLocaleString("pt-BR", { mi
 
 // WhatsApp de vendas: só dígitos, com 55 e DDD (ex.: "5511999998888").
 // Vazio: a landing não mostra o link de falar com a gente.
-export const WHATSAPP_VENDAS = "";
+export const WHATSAPP_VENDAS = "5511918599641";
 const MENSAGEM_VENDAS = `Olá! Vi o site da ${BRAND.name} e tenho uma dúvida antes de começar.`;
 export const linkWhatsappVendas = () =>
   WHATSAPP_VENDAS ? `https://wa.me/${WHATSAPP_VENDAS}?text=${encodeURIComponent(MENSAGEM_VENDAS)}` : null;
