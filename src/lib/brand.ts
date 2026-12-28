@@ -8,7 +8,7 @@ export const BRAND = {
 
 // Um plano só, cobrado por mês dentro do painel.
 export const PLANO = {
-  preco: 97,
+  preco: 47,
   itens: [
     "1 número de WhatsApp",
     "Assistente atendendo 24 horas",
