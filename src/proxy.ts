@@ -30,6 +30,18 @@ export async function proxy(request: NextRequest) {
   const logado = Boolean(data?.claims) && !(soSenha && !request.cookies.has(APARELHO_COOKIE));
   const demo = request.cookies.has(DEMO_COOKIE);
 
+  // Já logado: "Entrar" e "Criar conta" levam direto para o painel.
+  const caminho = request.nextUrl.pathname;
+  if (logado && (caminho === "/login" || caminho === "/cadastro") && !request.nextUrl.searchParams.has("erro")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/painel";
+    url.search = "";
+    // Leva junto os cookies da sessão que o Supabase acabou de renovar.
+    const ir = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((k) => ir.cookies.set(k));
+    return ir;
+  }
+
   if (!logado && !demo && request.nextUrl.pathname.startsWith("/painel")) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
