@@ -224,8 +224,10 @@ export async function processarMensagem({ numeroId, nome, msg }: MensagemParaPro
       await avisarDono(negocio.id, { titulo: `${quem} precisa de você`, corpo: motivo, url: urlDaConversa, etiqueta: conversa.id });
     },
   }).catch((e) => {
-    console.error("[whatsapp] assistente falhou", e);
-    return null;
+    // A IA caiu ou passou do limite: o cliente não fica sem resposta. Vai a
+    // resposta das regras simples (preços, horários, endereço da base).
+    console.error("[whatsapp] assistente falhou, usando a resposta simples", e);
+    return { texto: previewReply(texto, kb, persona, !ultimas.some((m) => m.autor === "bot")) };
   });
   if (!resposta?.texto) return;
 
