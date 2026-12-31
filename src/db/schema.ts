@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { authUsers } from "drizzle-orm/supabase";
 import type {
   AppointmentStatus,
@@ -35,6 +35,13 @@ export const negocios = pgTable("negocios", {
   // ID do número na API do WhatsApp (Phone number ID). É por ele que uma
   // mensagem que chega encontra o seu negócio.
   whatsappNumeroId: text("whatsapp_numero_id").unique(),
+  // Número ligado pelo próprio cliente (cadastro da Meta): a conta do WhatsApp
+  // dele e o token que a Meta deu para este app usar só essa conta. O token vai
+  // cifrado como o do Google. Sem token, usa o WHATSAPP_TOKEN do servidor.
+  whatsappContaId: text("whatsapp_conta_id"),
+  whatsappToken: text("whatsapp_token"),
+  // O número continua no app WhatsApp Business do celular (coexistência).
+  whatsappNoApp: boolean("whatsapp_no_app").notNull().default(false),
   // Google Agenda: o refresh token vai cifrado (src/lib/google/cifra.ts) e
   // nunca sai do servidor. A agenda é a principal da conta Google; guardamos o e-mail dela.
   googleToken: text("google_token"),

@@ -1,14 +1,15 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CalendarDays, CheckCircle2, MessageCircle, QrCode } from "lucide-react";
 import { Badge, Button, Card, ConfirmDialog, Field, Input, PageHeader } from "@/components/ui";
-import { conectarWhatsapp, desconectarGoogleAgenda, desconectarWhatsapp } from "@/lib/acoes-painel";
+import { conectarWhatsapp, desconectarGoogleAgenda, desconectarWhatsapp, possoLigarPeloId } from "@/lib/acoes-painel";
 import { usePanel } from "@/lib/store";
+import { CadastroWhatsapp } from "@/components/painel/cadastro-whatsapp";
 
-// WhatsApp: numa conta de verdade, liga o número da API oficial da Meta pelo
-// ID dele. Google Agenda: numa conta, conecta pela tela de permissão do
+// WhatsApp: numa conta de verdade, o cliente liga o próprio número pela janela
+// da Meta (cadastro-whatsapp.tsx); a equipe ainda pode ligar pelo ID. Google Agenda: numa conta, conecta pela tela de permissão do
 // Google. Na clínica de exemplo, as duas conexões são simuladas.
 
 // Resultado da volta do Google (/api/google/callback manda ?google=...).
@@ -38,6 +39,10 @@ export default function ConnectionsPage() {
   const [numeroId, setNumeroId] = useState("");
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [equipe, setEquipe] = useState(false);
+  useEffect(() => {
+    if (conta) possoLigarPeloId().then(setEquipe, () => setEquipe(false));
+  }, [conta]);
 
   async function ligar(e: React.FormEvent) {
     e.preventDefault();
@@ -76,21 +81,28 @@ export default function ConnectionsPage() {
                 <p className="text-sm text-slate-700">Número: <span className="font-medium">{integrations.whatsapp.number}</span></p>
                 <Button variant="danger" size="sm" onClick={() => setDisconnecting("whatsapp")}>Desconectar</Button>
               </div>
-            ) : connecting && conta ? (
-              <form className="space-y-4" onSubmit={ligar}>
-                <p className="text-sm text-grafite-2">
-                  No painel da Meta, abra o seu app e vá em WhatsApp, Configuração da API. Copie o número que aparece em
-                  &quot;ID do número de telefone&quot;.
-                </p>
-                <Field label="ID do número de telefone">
-                  <Input name="phone-number-id" inputMode="numeric" autoComplete="off" spellCheck={false} required placeholder="Ex.: 123456789012345" value={numeroId} onChange={(e) => setNumeroId(e.target.value)} />
-                </Field>
-                <p aria-live="polite" className="text-sm text-red-600">{erro}</p>
-                <div className="flex justify-end gap-2">
-                  <Button type="button" variant="ghost" onClick={() => setConnecting(false)}>Cancelar</Button>
-                  <Button type="submit" disabled={salvando}>{salvando ? "Ligando…" : "Ligar o número"}</Button>
-                </div>
-              </form>
+            ) : conta ? (
+              <div className="space-y-4">
+                <CadastroWhatsapp aoConectar={reload} />
+                {equipe && (
+                  <details open={connecting} onToggle={(e) => setConnecting(e.currentTarget.open)} className="text-sm">
+                    <summary className="cursor-pointer text-grafite-2">Equipe Atenddo: ligar pelo ID do número</summary>
+                    <form className="mt-3 space-y-4" onSubmit={ligar}>
+                      <p className="text-sm text-grafite-2">
+                        No painel da Meta, abra o app e vá em WhatsApp, Configuração da API. Copie o número que aparece em
+                        &quot;ID do número de telefone&quot;.
+                      </p>
+                      <Field label="ID do número de telefone">
+                        <Input name="phone-number-id" inputMode="numeric" autoComplete="off" spellCheck={false} required placeholder="Ex.: 123456789012345" value={numeroId} onChange={(e) => setNumeroId(e.target.value)} />
+                      </Field>
+                      <p aria-live="polite" className="text-sm text-red-600">{erro}</p>
+                      <div className="flex justify-end">
+                        <Button type="submit" disabled={salvando}>{salvando ? "Ligando…" : "Ligar o número"}</Button>
+                      </div>
+                    </form>
+                  </details>
+                )}
+              </div>
             ) : connecting ? (
               <div className="flex flex-col items-center gap-3 text-center">
                 <div className="flex h-36 w-36 items-center justify-center rounded-lg border-2 border-dashed border-slate-300 text-slate-400"><QrCode className="h-16 w-16" /></div>

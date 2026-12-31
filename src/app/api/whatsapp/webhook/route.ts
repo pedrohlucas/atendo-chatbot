@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { after, type NextRequest } from "next/server";
 import { assinaturaValida } from "@/lib/whatsapp/api";
-import { falhasDoAviso, mensagensDoAviso, processarMensagem, type AvisoDoWhatsapp } from "@/lib/whatsapp/receber";
+import { ecosDoAviso, falhasDoAviso, mensagensDoAviso, processarEco, processarMensagem, type AvisoDoWhatsapp } from "@/lib/whatsapp/receber";
 
 // Endereço que a Meta chama quando chega mensagem no WhatsApp de um negócio.
 // Cadastre no painel da Meta: https://SEU-SITE/api/whatsapp/webhook
@@ -37,8 +37,10 @@ export async function POST(request: NextRequest) {
 
   // Responde 200 na hora (senão a Meta reenvia) e processa em seguida.
   const lista = mensagensDoAviso(aviso);
-  if (lista.length) {
+  const ecos = ecosDoAviso(aviso);
+  if (lista.length || ecos.length) {
     after(async () => {
+      for (const e of ecos) await processarEco(e).catch((err) => console.error("[whatsapp] eco", err));
       for (const m of lista) await processarMensagem(m).catch((e) => console.error("[whatsapp]", e));
     });
   }
