@@ -42,7 +42,7 @@ function carregarSdk(appId: string, versao: string): Promise<FB> {
 }
 
 // O que a janela da Meta conta pelo postMessage (tipo WA_EMBEDDED_SIGNUP).
-type Sessao = { contaId?: string; numeroId?: string; cancelou?: boolean; erro?: string };
+type Sessao = { contaId?: string; numeroId?: string; cancelou?: boolean; erro?: string; avisos: string[] };
 
 function daMeta(origem: string) {
   try {
@@ -86,7 +86,7 @@ export function CadastroWhatsapp({ aoConectar }: { aoConectar: () => Promise<voi
     setErro("");
     setEstado("janela");
 
-    const sessao: Sessao = {};
+    const sessao: Sessao = { avisos: [] };
     const ouvir = (ev: MessageEvent) => {
       if (!daMeta(ev.origin)) return;
       try {
@@ -98,6 +98,8 @@ export function CadastroWhatsapp({ aoConectar }: { aoConectar: () => Promise<voi
         } | null;
         if (!d || typeof d !== "object") return;
         if (d.type !== "WA_EMBEDDED_SIGNUP") return;
+        // Para o diagnóstico, se der erro: que avisos a janela mandou.
+        sessao.avisos.push(String(d.event ?? "?").slice(0, 40));
         if (d.event?.startsWith("FINISH")) {
           sessao.contaId = d.data?.waba_id ?? sessao.contaId;
           sessao.numeroId = d.data?.phone_number_id ?? sessao.numeroId;
@@ -124,7 +126,7 @@ export function CadastroWhatsapp({ aoConectar }: { aoConectar: () => Promise<voi
             return;
           }
           setEstado("ligando");
-          const r = await concluirCadastroWhatsapp({ codigo, contaId: sessao.contaId, numeroId: sessao.numeroId }).catch(() => ({
+          const r = await concluirCadastroWhatsapp({ codigo, contaId: sessao.contaId, numeroId: sessao.numeroId, avisos: sessao.avisos.join(",") }).catch(() => ({
             ok: false as const,
             erro: "Sem conexão com o servidor. Tente de novo.",
           }));
