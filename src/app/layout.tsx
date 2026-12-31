@@ -22,6 +22,8 @@ export const metadata: Metadata = {
   applicationName: BRAND.name,
   openGraph: { type: "website", locale: "pt_BR", siteName: BRAND.name, title: `${BRAND.name} — ${BRAND.tagline}`, description: BRAND.description },
   twitter: { card: "summary_large_image" },
+  // Confirma para a Meta que o domínio é nosso (verificação da empresa).
+  verification: { other: { "facebook-domain-verification": "g47q55m0uv1rapchdl1242hnbqj91i" } },
 };
 
 // Cor da barra do navegador no celular acompanha o fundo de cada tema.
