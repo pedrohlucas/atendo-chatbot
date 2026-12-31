@@ -10,7 +10,19 @@ import { db } from "@/db";
 import { agendamentos, avisosPush, conversas, mensagens, negocios, testesUsados } from "@/db/schema";
 import { dadosDoPainel, meuNegocio, type DadosPainel } from "@/db/painel";
 import { supabaseServer } from "@/lib/supabase/server";
-import { dadosDoNumero, enviarTexto, foraDaJanela, whatsappConfigurado } from "@/lib/whatsapp/api";
+import { dadosDoNumero, enviarTexto, esquecerToken, foraDaJanela, whatsappConfigurado } from "@/lib/whatsapp/api";
+import {
+  ErroDaMeta,
+  cadastroConfigurado,
+  configDoCadastro,
+  contasLiberadas,
+  desinscreverApp,
+  inscreverApp,
+  numerosDaConta,
+  registrarNumero,
+  trocarCodigo,
+} from "@/lib/whatsapp/cadastro";
+import { cifrar, decifrar, temChave } from "@/lib/google/cifra";
 import { souAdmin } from "@/db/admin";
 import { cabe } from "@/lib/tamanho";
 import { dentroDoLimite } from "@/lib/limite";
@@ -235,11 +247,10 @@ export async function criarExemplos(): Promise<Resultado> {
 // Liga o número do WhatsApp (pelo ID que aparece no painel da Meta, em
 // WhatsApp > Configuração da API) a este negócio.
 //
-// Segurança: todos os números ficam no mesmo app da Meta e usam o mesmo token.
-// Se qualquer conta pudesse digitar qualquer ID, poderia pegar as mensagens do
-// número de outro negócio. Por isso, até existir o cadastro da Meta para
-// clientes (Embedded Signup, que prova quem é o dono), só um administrador liga
-// números, e o ID precisa existir de verdade na Meta.
+// Caminho manual, só para administrador: números na conta do WhatsApp do
+// próprio Atenddo, que usam o WHATSAPP_TOKEN do servidor. Se qualquer conta
+// pudesse digitar qualquer ID, poderia pegar as mensagens de outro negócio.
+// O cliente liga o número dele pelo cadastro da Meta (concluirCadastroWhatsapp).
 export async function conectarWhatsapp(numeroId: string, numero: string): Promise<Resultado> {
   const id = texto(numeroId, 40).trim();
   if (!/^\d{6,20}$/.test(id)) return { ok: false, erro: "O ID do número tem só dígitos. Copie do painel da Meta, em WhatsApp > Configuração da API." };
@@ -258,18 +269,96 @@ export async function conectarWhatsapp(numeroId: string, numero: string): Promis
       googleCalendar: atual?.integracoes?.googleCalendar ?? { connected: false, email: null },
       whatsapp: { connected: true, number: exibicao || id },
     };
-    await db().update(negocios).set({ whatsappNumeroId: id, integracoes, atualizadoEm: new Date() }).where(eq(negocios.id, negocioId));
+    await db()
+      .update(negocios)
+      .set({ whatsappNumeroId: id, whatsappContaId: null, whatsappToken: null, whatsappNoApp: false, integracoes, atualizadoEm: new Date() })
+      .where(eq(negocios.id, negocioId));
+    esquecerToken(id);
+  });
+}
+
+// Mostra o caminho manual (ligar pelo ID) só para a equipe.
+export async function possoLigarPeloId() {
+  return souAdmin();
+}
+
+// O que o navegador precisa para abrir a janela da Meta. Null: cadastro desligado.
+export async function configCadastroWhatsapp() {
+  if (!cadastroConfigurado() || !temChave() || !(await meuNegocio())) return null;
+  return configDoCadastro();
+}
+
+// Volta da janela da Meta. O navegador manda o código de uso único e, se a
+// janela avisou, a conta e o número escolhidos. Só o código vale como prova:
+// a conta precisa estar entre as que o cliente liberou nesse token, e o
+// número precisa ser dessa conta.
+export async function concluirCadastroWhatsapp(dados: { codigo: string; contaId?: string; numeroId?: string }): Promise<Resultado> {
+  const codigo = texto(dados?.codigo, 2000).trim();
+  const contaPedida = texto(dados?.contaId, 40).trim();
+  const numeroPedido = texto(dados?.numeroId, 40).trim();
+  if (!codigo) return { ok: false, erro: "A janela da Meta fechou antes de terminar. Tente de novo." };
+  if (!cadastroConfigurado() || !temChave()) return { ok: false, erro: "A conexão com o WhatsApp ainda não está disponível. Tente mais tarde." };
+  return comNegocio(async (negocioId) => {
+    if (!(await dentroDoLimite(`wa:cadastro:${negocioId}`, 10, 3600))) return { ok: false, erro: "Muitas tentativas. Espere um pouco e tente de novo." };
+    try {
+      const token = await trocarCodigo(codigo);
+      const contas = await contasLiberadas(token);
+      // Sem lista, o token vale para todas as contas do cliente: aí a prova é o
+      // token conseguir ler a conta escolhida (numerosDaConta falha se não der).
+      const contaId = contas.length ? (contaPedida && contas.includes(contaPedida) ? contaPedida : contas.length === 1 ? contas[0] : "") : /^\d{5,30}$/.test(contaPedida) ? contaPedida : "";
+      if (!contaId) return { ok: false, erro: "Não encontramos a conta do WhatsApp que você escolheu. Tente de novo e confirme todas as etapas na janela da Meta." };
+
+      const numeros = await numerosDaConta(contaId, token);
+      const numero = numeroPedido ? numeros.find((n) => n.id === numeroPedido) : numeros.length === 1 ? numeros[0] : numeros.find((n) => n.is_on_biz_app);
+      if (!numero) return { ok: false, erro: "Não encontramos o número nessa conta do WhatsApp. Tente de novo e escolha o número na janela da Meta." };
+
+      const [outro] = await db().select({ id: negocios.id }).from(negocios).where(eq(negocios.whatsappNumeroId, numero.id)).limit(1);
+      if (outro && outro.id !== negocioId) return { ok: false, erro: "Esse número já está ligado a outra conta do Atenddo." };
+
+      // Número que continua no app do celular já está registrado na Meta.
+      if (!numero.is_on_biz_app) await registrarNumero(numero.id, token);
+      await inscreverApp(contaId, token);
+
+      const [atual] = await db().select({ integracoes: negocios.integracoes, numeroId: negocios.whatsappNumeroId }).from(negocios).where(eq(negocios.id, negocioId)).limit(1);
+      const integracoes: Integrations = {
+        googleCalendar: atual?.integracoes?.googleCalendar ?? { connected: false, email: null },
+        whatsapp: { connected: true, number: numero.display_phone_number || numero.id },
+      };
+      await db()
+        .update(negocios)
+        .set({ whatsappNumeroId: numero.id, whatsappContaId: contaId, whatsappToken: cifrar(token), whatsappNoApp: Boolean(numero.is_on_biz_app), integracoes, atualizadoEm: new Date() })
+        .where(eq(negocios.id, negocioId));
+      if (atual?.numeroId) esquecerToken(atual.numeroId);
+      esquecerToken(numero.id);
+    } catch (e) {
+      console.error("[whatsapp] cadastro", e);
+      if (e instanceof ErroDaMeta) return { ok: false, erro: `A Meta recusou a conexão: ${e.message}` };
+      throw e;
+    }
   });
 }
 
 export async function desconectarWhatsapp(): Promise<Resultado> {
   return comNegocio(async (negocioId) => {
-    const [atual] = await db().select({ integracoes: negocios.integracoes }).from(negocios).where(eq(negocios.id, negocioId)).limit(1);
+    const [atual] = await db()
+      .select({ integracoes: negocios.integracoes, numeroId: negocios.whatsappNumeroId, contaId: negocios.whatsappContaId, token: negocios.whatsappToken })
+      .from(negocios)
+      .where(eq(negocios.id, negocioId))
+      .limit(1);
+    // Número ligado pelo cliente: a Meta para de mandar as mensagens dele para
+    // o Atenddo. Se falhar, desliga do mesmo jeito (o número sai do negócio).
+    if (atual?.contaId && atual.token) {
+      await desinscreverApp(atual.contaId, decifrar(atual.token)).catch((e) => console.error("[whatsapp] desinscrever", e));
+    }
     const integracoes: Integrations = {
       googleCalendar: atual?.integracoes?.googleCalendar ?? { connected: false, email: null },
       whatsapp: { connected: false, number: null },
     };
-    await db().update(negocios).set({ whatsappNumeroId: null, integracoes, atualizadoEm: new Date() }).where(eq(negocios.id, negocioId));
+    await db()
+      .update(negocios)
+      .set({ whatsappNumeroId: null, whatsappContaId: null, whatsappToken: null, whatsappNoApp: false, integracoes, atualizadoEm: new Date() })
+      .where(eq(negocios.id, negocioId));
+    if (atual?.numeroId) esquecerToken(atual.numeroId);
   });
 }
 

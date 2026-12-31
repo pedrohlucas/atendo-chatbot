@@ -29,6 +29,8 @@ export interface AvisoDoWhatsapp {
         contacts?: { wa_id?: string; profile?: { name?: string } }[];
         messages?: MensagemRecebida[];
         statuses?: StatusDeEntrega[];
+        // Coexistência: o que o dono mandou pelo app WhatsApp Business do celular.
+        message_echoes?: (MensagemRecebida & { to?: string })[];
       };
     }[];
   }[];
@@ -90,14 +92,63 @@ export function mensagensDoAviso(aviso: AvisoDoWhatsapp): MensagemParaProcessar[
 }
 
 
+// Coexistência: mensagens que o dono mandou pelo app do celular (campo
+// smb_message_echoes). Vão para a conversa como fala da equipe.
+export interface EcoParaProcessar {
+  numeroId: string;
+  msg: MensagemRecebida & { to: string };
+}
+
+export function ecosDoAviso(aviso: AvisoDoWhatsapp): EcoParaProcessar[] {
+  const lista: EcoParaProcessar[] = [];
+  for (const e of aviso.entry ?? [])
+    for (const c of e.changes ?? []) {
+      const v = c.value;
+      if (c.field !== "smb_message_echoes" || !v?.metadata?.phone_number_id) continue;
+      for (const m of v.message_echoes ?? []) if (m?.id && m.to) lista.push({ numeroId: v.metadata.phone_number_id, msg: { ...m, to: m.to } });
+    }
+  return lista;
+}
+
+// O dono respondeu pelo celular: a mensagem aparece no painel e a assistente
+// sai da conversa, para os dois não responderem ao mesmo tempo. Para devolver
+// a conversa à assistente, é no painel.
+export async function processarEco({ numeroId, msg }: EcoParaProcessar) {
+  const texto =
+    msg.type === "text" ? (msg.text?.body?.trim() ?? "") : msg.type === "audio" ? `${MARCA_AUDIO}[áudio enviado pelo celular]` : `[${msg.type} enviado pelo celular]`;
+  if (!texto) return;
+  const [negocio] = await db().select({ id: negocios.id }).from(negocios).where(eq(negocios.whatsappNumeroId, numeroId)).limit(1);
+  if (!negocio) return;
+  let [conversa] = await db()
+    .select({ id: conversas.id })
+    .from(conversas)
+    .where(and(eq(conversas.negocioId, negocio.id), eq(conversas.waId, msg.to)))
+    .orderBy(desc(conversas.atualizadoEm))
+    .limit(1);
+  if (!conversa) {
+    [conversa] = await db()
+      .insert(conversas)
+      .values({ negocioId: negocio.id, contatoNome: formatarTelefone(msg.to), telefone: formatarTelefone(msg.to), waId: msg.to, status: "humano" })
+      .returning({ id: conversas.id });
+  }
+  const enviadaEm = msg.timestamp ? new Date(Number(msg.timestamp) * 1000) : new Date();
+  const [nova] = await db()
+    .insert(mensagens)
+    .values({ conversaId: conversa.id, autor: "atendente", texto: texto.slice(0, 4000), externoId: msg.id, enviadaEm })
+    .onConflictDoNothing()
+    .returning({ id: mensagens.id });
+  if (!nova) return;
+  await db().update(conversas).set({ status: "humano", atualizadoEm: new Date() }).where(eq(conversas.id, conversa.id));
+}
+
 // Áudios aparecem no painel com este começo, para a equipe saber que foi falado.
 export const MARCA_AUDIO = "🎤 ";
 
 // O que a pessoa mandou, em texto. Áudio vira texto quando a transcrição está
 // ligada; foto, vídeo etc. a assistente ainda não vê.
-async function textoDa(m: MensagemRecebida) {
+async function textoDa(numeroId: string, m: MensagemRecebida) {
   if (m.type === "audio" && m.audio?.id && transcricaoConfigurada()) {
-    const arquivo = await baixarMidia(m.audio.id, MAX_AUDIO_BYTES);
+    const arquivo = await baixarMidia(numeroId, m.audio.id, MAX_AUDIO_BYTES);
     const falado = arquivo && (await transcrever(arquivo.dados, arquivo.tipo || m.audio.mime_type || ""));
     if (falado) return MARCA_AUDIO + falado;
     return "[O cliente mandou um áudio que não deu para entender. Peça com gentileza para repetir ou escrever.]";
@@ -117,7 +168,7 @@ export async function processarMensagem({ numeroId, nome, msg }: MensagemParaPro
     const [ja] = await db().select({ id: mensagens.id }).from(mensagens).where(eq(mensagens.externoId, msg.id)).limit(1);
     if (ja) return;
   }
-  const texto = await textoDa(msg);
+  const texto = await textoDa(numeroId, msg);
   if (!texto) return; // reação, mensagem apagada etc.
 
   const [negocio] = await db().select().from(negocios).where(eq(negocios.whatsappNumeroId, numeroId)).limit(1);

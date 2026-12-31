@@ -78,6 +78,13 @@
       "when": 1798399769644,
       "tag": "0010_aparelhos_conhecidos",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798717874826,
+      "tag": "0011_whatsapp_cadastro",
+      "breakpoints": true
     }
   ]
 }

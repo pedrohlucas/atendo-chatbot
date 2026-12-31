@@ -1,6 +1,10 @@
 import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { negocios } from "@/db/schema";
+import { decifrar } from "@/lib/google/cifra";
 
 // Conversa com a API do WhatsApp (Cloud API da Meta).
 // WHATSAPP_TOKEN: token de acesso (no começo, o temporário do painel da Meta;
@@ -8,7 +12,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 // WHATSAPP_APP_SECRET: chave secreta do app, para conferir que o aviso veio da Meta.
 // WHATSAPP_VERIFY_TOKEN: senha que você inventa e repete no painel da Meta.
 
-const VERSAO = process.env.WHATSAPP_API_VERSION || "v23.0";
+export const VERSAO = process.env.WHATSAPP_API_VERSION || "v23.0";
 const GRAPH = process.env.WHATSAPP_GRAPH_URL || `https://graph.facebook.com/${VERSAO}`; // a troca serve só para testes
 
 export const whatsappConfigurado = () => Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_APP_SECRET);
@@ -22,10 +26,30 @@ export function assinaturaValida(corpo: string, cabecalho: string | null) {
   return esperado.length === recebido.length && timingSafeEqual(esperado, recebido);
 }
 
+// Token para falar em nome de um número. Número ligado pelo próprio cliente
+// usa o token da conta dele; os demais, o WHATSAPP_TOKEN do servidor.
+// Guarda por 1 minuto para não ir ao banco a cada mensagem.
+const tokens = new Map<string, { token: string | null; ate: number }>();
+export const esquecerToken = (numeroId: string) => tokens.delete(numeroId);
+
+async function tokenDo(numeroId: string): Promise<string | null> {
+  const guardado = tokens.get(numeroId);
+  if (guardado && guardado.ate > Date.now()) return guardado.token;
+  let token = process.env.WHATSAPP_TOKEN || null;
+  try {
+    const [n] = await db().select({ t: negocios.whatsappToken }).from(negocios).where(eq(negocios.whatsappNumeroId, numeroId)).limit(1);
+    if (n?.t) token = decifrar(n.t);
+  } catch (e) {
+    console.error("[whatsapp] token do número", numeroId, e);
+  }
+  tokens.set(numeroId, { token, ate: Date.now() + 60_000 });
+  return token;
+}
+
 type Envio = { ok: true; id: string } | { ok: false; erro: string; codigo?: number };
 
 async function chamar(numeroId: string, corpo: object): Promise<Envio> {
-  const token = process.env.WHATSAPP_TOKEN;
+  const token = await tokenDo(numeroId);
   if (!token) return { ok: false, erro: "WhatsApp não configurado no servidor." };
   try {
     const r = await fetch(`${GRAPH}/${encodeURIComponent(numeroId)}/messages`, {
@@ -88,8 +112,8 @@ export const foraDaJanela = (codigo?: number) => codigo === 131047;
 
 // Áudio, foto etc. chegam só com um ID: primeiro se pede o endereço do arquivo,
 // depois se baixa com o mesmo token. Arquivos acima de maxBytes são recusados.
-export async function baixarMidia(midiaId: string, maxBytes: number): Promise<{ dados: Blob; tipo: string } | null> {
-  const token = process.env.WHATSAPP_TOKEN;
+export async function baixarMidia(numeroId: string, midiaId: string, maxBytes: number): Promise<{ dados: Blob; tipo: string } | null> {
+  const token = await tokenDo(numeroId);
   if (!token) return null;
   const auth = { authorization: `Bearer ${token}` };
   try {
