@@ -21,6 +21,7 @@ import {
   numerosDaConta,
   registrarNumero,
   trocarCodigo,
+  type NumeroDaConta,
 } from "@/lib/whatsapp/cadastro";
 import { cifrar, decifrar, temChave } from "@/lib/google/cifra";
 import { souAdmin } from "@/db/admin";
@@ -303,14 +304,26 @@ export async function concluirCadastroWhatsapp(dados: { codigo: string; contaId?
     try {
       const token = await trocarCodigo(codigo);
       const contas = await contasLiberadas(token);
-      // Sem lista, o token vale para todas as contas do cliente: aí a prova é o
-      // token conseguir ler a conta escolhida (numerosDaConta falha se não der).
-      const contaId = contas.length ? (contaPedida && contas.includes(contaPedida) ? contaPedida : contas.length === 1 ? contas[0] : "") : /^\d{5,30}$/.test(contaPedida) ? contaPedida : "";
-      if (!contaId) return { ok: false, erro: "Não encontramos a conta do WhatsApp que você escolheu. Tente de novo e confirme todas as etapas na janela da Meta." };
-
-      const numeros = await numerosDaConta(contaId, token);
-      const numero = numeroPedido ? numeros.find((n) => n.id === numeroPedido) : numeros.length === 1 ? numeros[0] : numeros.find((n) => n.is_on_biz_app);
-      if (!numero) return { ok: false, erro: "Não encontramos o número nessa conta do WhatsApp. Tente de novo e escolha o número na janela da Meta." };
+      // Contas onde procurar o número. A escolhida na janela só vale se estiver
+      // entre as liberadas no token. Sem lista no token, ele vale para todas as
+      // contas do cliente: a prova é conseguir ler a conta (numerosDaConta falha).
+      const valida = /^\d{5,30}$/.test(contaPedida) && (!contas.length || contas.includes(contaPedida));
+      const candidatas = valida ? [contaPedida] : contas;
+      const achados: { contaId: string; numero: NumeroDaConta }[] = [];
+      for (const contaId of candidatas.slice(0, 10))
+        for (const numero of await numerosDaConta(contaId, token).catch(() => [])) achados.push({ contaId, numero });
+      // O número escolhido na janela; sem ele, o que continua no app do
+      // celular; sem ele, o único que houver.
+      const noApp = achados.filter((a) => a.numero.is_on_biz_app);
+      const achado = numeroPedido
+        ? achados.find((a) => a.numero.id === numeroPedido)
+        : noApp.length === 1 ? noApp[0] : achados.length === 1 ? achados[0] : undefined;
+      const diag = `contas no token: ${contas.length}; conta da janela: ${contaPedida ? (valida ? "ok" : "fora do token") : "não veio"}; número da janela: ${numeroPedido ? "veio" : "não veio"}; números achados: ${achados.length}`;
+      if (!achado) {
+        console.error("[whatsapp] cadastro sem número", diag);
+        return { ok: false, erro: `Não encontramos o número que você escolheu na janela da Meta. Tente de novo e vá até o fim. (${diag})` };
+      }
+      const { contaId, numero } = achado;
 
       const [outro] = await db().select({ id: negocios.id }).from(negocios).where(eq(negocios.whatsappNumeroId, numero.id)).limit(1);
       if (outro && outro.id !== negocioId) return { ok: false, erro: "Esse número já está ligado a outra conta do Atenddo." };

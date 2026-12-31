@@ -88,13 +88,19 @@ export function CadastroWhatsapp({ aoConectar }: { aoConectar: () => Promise<voi
 
     const sessao: Sessao = {};
     const ouvir = (ev: MessageEvent) => {
-      if (!daMeta(ev.origin) || typeof ev.data !== "string") return;
+      if (!daMeta(ev.origin)) return;
       try {
-        const d = JSON.parse(ev.data) as { type?: string; event?: string; data?: { waba_id?: string; phone_number_id?: string; error_message?: string } };
+        // Vem como texto JSON; por garantia, aceita também objeto.
+        const d = (typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data) as {
+          type?: string;
+          event?: string;
+          data?: { waba_id?: string; phone_number_id?: string; error_message?: string };
+        } | null;
+        if (!d || typeof d !== "object") return;
         if (d.type !== "WA_EMBEDDED_SIGNUP") return;
-        if (d.event === "FINISH" || d.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING" || d.event === "FINISH_ONLY_WABA") {
-          sessao.contaId = d.data?.waba_id;
-          sessao.numeroId = d.data?.phone_number_id;
+        if (d.event?.startsWith("FINISH")) {
+          sessao.contaId = d.data?.waba_id ?? sessao.contaId;
+          sessao.numeroId = d.data?.phone_number_id ?? sessao.numeroId;
         } else if (d.event === "CANCEL") sessao.cancelou = true;
         else if (d.event === "ERROR") sessao.erro = d.data?.error_message;
       } catch {
@@ -109,7 +115,7 @@ export function CadastroWhatsapp({ aoConectar }: { aoConectar: () => Promise<voi
         void (async () => {
           const codigo = resposta.authResponse?.code;
           // O aviso da janela às vezes chega logo depois do código.
-          for (let i = 0; i < 10 && codigo && !sessao.contaId; i++) await new Promise((r) => setTimeout(r, 300));
+          for (let i = 0; i < 25 && codigo && !sessao.contaId; i++) await new Promise((r) => setTimeout(r, 300));
           window.removeEventListener("message", ouvir);
           if (!codigo) {
             setEstado("pronto");
