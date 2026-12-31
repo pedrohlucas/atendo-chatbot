@@ -293,7 +293,7 @@ export async function configCadastroWhatsapp() {
 // janela avisou, a conta e o número escolhidos. Só o código vale como prova:
 // a conta precisa estar entre as que o cliente liberou nesse token, e o
 // número precisa ser dessa conta.
-export async function concluirCadastroWhatsapp(dados: { codigo: string; contaId?: string; numeroId?: string }): Promise<Resultado> {
+export async function concluirCadastroWhatsapp(dados: { codigo: string; contaId?: string; numeroId?: string; avisos?: string }): Promise<Resultado> {
   const codigo = texto(dados?.codigo, 2000).trim();
   const contaPedida = texto(dados?.contaId, 40).trim();
   const numeroPedido = texto(dados?.numeroId, 40).trim();
@@ -303,7 +303,7 @@ export async function concluirCadastroWhatsapp(dados: { codigo: string; contaId?
     if (!(await dentroDoLimite(`wa:cadastro:${negocioId}`, 10, 3600))) return { ok: false, erro: "Muitas tentativas. Espere um pouco e tente de novo." };
     try {
       const token = await trocarCodigo(codigo);
-      const contas = await contasLiberadas(token);
+      const { ids: contas, tipo, escopos } = await contasLiberadas(token);
       // Contas onde procurar o número. A escolhida na janela só vale se estiver
       // entre as liberadas no token. Sem lista no token, ele vale para todas as
       // contas do cliente: a prova é conseguir ler a conta (numerosDaConta falha).
@@ -318,7 +318,8 @@ export async function concluirCadastroWhatsapp(dados: { codigo: string; contaId?
       const achado = numeroPedido
         ? achados.find((a) => a.numero.id === numeroPedido)
         : noApp.length === 1 ? noApp[0] : achados.length === 1 ? achados[0] : undefined;
-      const diag = `contas no token: ${contas.length}; conta da janela: ${contaPedida ? (valida ? "ok" : "fora do token") : "não veio"}; número da janela: ${numeroPedido ? "veio" : "não veio"}; números achados: ${achados.length}`;
+      const avisos = texto(dados?.avisos, 200) || "nenhum";
+      const diag = `token: ${tipo}, ${escopos.filter((e) => e.startsWith("whatsapp")).length} permissões do WhatsApp; avisos da janela: ${avisos}; contas no token: ${contas.length}; conta da janela: ${contaPedida ? (valida ? "ok" : "fora do token") : "não veio"}; número da janela: ${numeroPedido ? "veio" : "não veio"}; números achados: ${achados.length}`;
       if (!achado) {
         console.error("[whatsapp] cadastro sem número", diag);
         return { ok: false, erro: `Não encontramos o número que você escolheu na janela da Meta. Tente de novo e vá até o fim. (${diag})` };

@@ -56,12 +56,12 @@ export async function trocarCodigo(codigo: string) {
 // Contas do WhatsApp que o cliente liberou para este app nesse token. É o que
 // prova que ele é dono da conta: o ID que vem do navegador sozinho não basta.
 // Lista vazia: o token não restringe por conta (vale para as do cliente).
-export async function contasLiberadas(token: string): Promise<string[]> {
+export async function contasLiberadas(token: string): Promise<{ ids: string[]; tipo: string; escopos: string[] }> {
   const q = new URLSearchParams({ input_token: token, access_token: `${process.env.WHATSAPP_APP_ID}|${process.env.WHATSAPP_APP_SECRET}` });
-  const j = await graph<{ data?: { app_id?: string; is_valid?: boolean; granular_scopes?: { scope: string; target_ids?: string[] }[] } }>(`debug_token?${q}`);
+  const j = await graph<{ data?: { app_id?: string; is_valid?: boolean; type?: string; scopes?: string[]; granular_scopes?: { scope: string; target_ids?: string[] }[] } }>(`debug_token?${q}`);
   if (!j.data?.is_valid || j.data.app_id !== process.env.WHATSAPP_APP_ID) throw new ErroDaMeta("Token inválido para este app.");
   const ids = j.data.granular_scopes?.filter((s) => s.scope.startsWith("whatsapp_business")).flatMap((s) => s.target_ids ?? []) ?? [];
-  return [...new Set(ids)];
+  return { ids: [...new Set(ids)], tipo: j.data.type ?? "?", escopos: j.data.scopes ?? [] };
 }
 
 export interface NumeroDaConta {
